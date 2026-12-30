@@ -83,7 +83,7 @@ test.describe('transfers, cards and net worth', () => {
     await expect(row).not.toContainText('−');
     // Neither income nor an expense: only the opening balances explain what there is now.
     await expect(summary(page).locator('.kpis:not(.balances) dd:not(.note)')).toHaveText(['S/ 0.00', 'S/ 0.00', 'S/ 0.00']);
-    await expect(summary(page).locator('.balances dt')).toHaveText(['Saldo al empezar el mes', 'Cuentas abiertas este mes', 'Saldo actual']);
+    await expect(summary(page).locator('.balances dt')).toHaveText(['Saldo al empezar el mes', 'Cuentas abiertas este mes', 'Saldo al terminar el mes']);
 
     await page.getByRole('button', { name: 'Transferencias', exact: true }).click();
     await expect(list.getByRole('button')).toHaveCount(1);

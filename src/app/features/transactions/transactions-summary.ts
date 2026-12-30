@@ -73,7 +73,7 @@ function toneOf(net: Amount, income = false): Kpi['tone'] {
           </details>
         }
         @if (other(); as amount) {
-          <p class="hint">Además, {{ amount }} por ajustes de saldo, dinero movido a metas u otros espacios, cuentas fuera del patrimonio o tipo de cambio.</p>
+          <p class="hint">Además, {{ amount }} por transferencias con cuentas que no entran aquí (metas, otros espacios o las que dejas fuera), ajustes de saldo o tipo de cambio.</p>
         }
       }
       @if (rows().length > 0) {
@@ -275,7 +275,7 @@ export class TransactionsSummary {
   readonly baseTotals = input.required<BaseTotals | null>();
   /** What the accounts held at both ends of the month; null when the list does not cover all of it. */
   readonly balances = input<PeriodBalances | null>(null);
-  /** Whether the month shown is the one in progress: its end is what there is now. */
+  /** Whether the month shown is the one in progress, which can still change. */
   readonly isCurrentMonth = input(true);
   readonly rates = input.required<RateBook>();
   /** The currency the list is filtered by; empty for all of them. */
@@ -341,7 +341,7 @@ export class TransactionsSummary {
       ...(balances.openedAccounts.length > 0
         ? [{ label: current ? 'Cuentas abiertas este mes' : 'Cuentas abiertas ese mes', value: money(balances.opened), note: 'No es un ingreso' }]
         : []),
-      { label: current ? 'Saldo actual' : 'Saldo al terminar el mes', value: money(balances.end), note: 'Según tus cuentas' },
+      { label: 'Saldo al terminar el mes', value: money(balances.end), note: current ? 'Con lo registrado hasta ahora' : 'Según tus cuentas' },
     ];
   });
 

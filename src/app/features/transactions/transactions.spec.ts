@@ -246,6 +246,19 @@ describe('Transactions', () => {
     expect(element.querySelector('[aria-label="Moneda"] [aria-pressed="true"]')?.textContent).toBe('US$ USD');
   });
 
+  it('still shows the movements when a secondary call fails', async () => {
+    const failed = { status: 500, statusText: 'Server Error' };
+    http.expectOne(`${BASE}/accounts?includeArchived=true`).flush(null, failed);
+    http.expectOne(`${BASE}/categories?includeArchived=true`).flush(null, failed);
+    http.expectOne(`${BASE}/exchange-rates`).flush(null, failed);
+    http.expectOne(`${BASE}/accounts/summary`).flush(null, failed);
+    listRequest().flush(page([WONG], TOTALS, null, IN_BASE));
+    await settle();
+
+    expect(element.textContent).toContain('Wong');
+    expect(element.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
   it('explains the balance of a month with a new account, whose opening balance is not income', async () => {
     const balances: PeriodBalances = {
       currency: 'PEN', start: 0, opened: 1375, other: 0, end: 1321, missingRates: [],
@@ -259,7 +272,7 @@ describe('Transactions', () => {
     await fixture.whenStable();
 
     expect(texts('.kpis:not(.balances) dd:not(.note)')).toEqual(['S/ 0.00', 'S/ 54.00', '−S/ 54.00']);
-    expect(texts('.balances dt')).toEqual(['Saldo al empezar el mes', 'Cuentas abiertas este mes', 'Saldo actual']);
+    expect(texts('.balances dt')).toEqual(['Saldo al empezar el mes', 'Cuentas abiertas este mes', 'Saldo al terminar el mes']);
     expect(texts('.balances dd:not(.note)')).toEqual(['S/ 0.00', 'S/ 1,375.00', 'S/ 1,321.00']);
     expect(texts('app-transactions-summary details li')).toEqual(['BCPS/ 1,000.00', 'BCP DólaresUS$ 100.00≈ S/ 375.00']);
     expect(element.querySelector('app-transactions-summary .hint')).toBeNull();

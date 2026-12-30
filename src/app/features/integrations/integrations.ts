@@ -1,3 +1,4 @@
+import { valueOf } from '../../core/api/value-of';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import {
@@ -72,11 +73,11 @@ export class Integrations {
   private commitKey = crypto.randomUUID();
 
   /** Where a statement can go: the accounts in use, except the funds of goals, which only their goal moves. */
-  protected readonly usableAccounts = computed(() => (this.accounts.value() ?? []).filter((account) => !account.isArchived && !isManagedAccount(account.type)));
+  protected readonly usableAccounts = computed(() => (valueOf(this.accounts) ?? []).filter((account) => !account.isArchived && !isManagedAccount(account.type)));
 
   /** Every category and subcategory in use, as "Comida / Restaurantes". */
   protected readonly categoryOptions = computed<CategoryOption[]>(() =>
-    (this.categories.value() ?? [])
+    (valueOf(this.categories) ?? [])
       .filter((category) => !category.isArchived)
       .flatMap((category) => [
         { id: category.id, label: category.name, isIncome: category.kind === 'income' },

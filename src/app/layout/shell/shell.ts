@@ -6,6 +6,7 @@ import { SessionStore } from '../../core/auth/session-store';
 import { CurrencyCatalog } from '../../core/currency/currency-catalog';
 import { MovementsFeed, QUICK_OUTLET, QUICK_TRANSACTION_PATH } from '../../core/movements/movements-feed';
 import { NotificationCenter } from '../../core/notifications/notification-center';
+import { PrivacyStore } from '../../core/privacy/privacy-store';
 import { AppStatus } from '../../core/status/app-status';
 import { Icon } from '../../shared/ui/icon';
 import { useFormats } from '../../shared/ui/formats';
@@ -312,6 +313,11 @@ export class Shell {
     // Dates, times and numbers are written as the person chose, and follow a change at once.
     const session = inject(SessionStore);
     effect(() => useFormats(session.user()?.preferences));
+
+    // Who asked for it finds the balances hidden each time they come in; the eye of the top bar shows them.
+    if (session.user()?.preferences.hideBalances) {
+      inject(PrivacyStore).set(true);
+    }
 
     // What was saved from the quick button shows for a few seconds.
     effect(() => {

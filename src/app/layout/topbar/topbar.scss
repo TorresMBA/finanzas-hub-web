@@ -218,17 +218,56 @@
   white-space: nowrap;
 }
 
-// On mobile the workspace switcher takes the place of the brand name: there is no room for both.
+// On mobile the workspace switcher takes the place of the brand (the tab bar leads to Inicio) and of the theme (in
+// "Más"): there is no room for all of them, and it is the one that says whose money is on screen.
 @include m.mobile {
-  .brand-text {
+  :host {
+    gap: 4px;
+    padding: 0 10px;
+  }
+
+  .brand:has(+ .workspace),
+  .theme,
+  .workspace app-icon {
     display: none;
   }
 
   .workspace {
-    flex: 0 1 auto;
+    flex: 1 1 0;
+    min-width: 84px;
+    padding: 0 4px 0 8px;
 
     select {
-      max-width: 42vw;
+      width: 100%;
+      max-width: none;
     }
+  }
+
+  .spacer {
+    display: none;
+  }
+
+  .month {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0 2px;
+  }
+
+  .picker {
+    min-width: 0;
+  }
+
+  .picker-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .icon-button {
+    width: 34px;
+  }
+
+  .avatar {
+    width: 32px;
+    height: 32px;
   }
 }
