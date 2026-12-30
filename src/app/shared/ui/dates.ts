@@ -47,7 +47,8 @@ export function formatDay(iso: string): string {
   const date = toDate(iso);
   const weekday = WEEKDAY.format(date);
   const month = longMonth(date);
-  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${dayFirst() ? `${date.getDate()} de ${month}` : `${month} ${date.getDate()}`}`;
+  const day = dayFirst() ? `${date.getDate()} de ${month}` : `${month} ${date.getDate()}`;
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${day}`;
 }
 
 /** "12 oct", or "oct 12" with the month first. */
