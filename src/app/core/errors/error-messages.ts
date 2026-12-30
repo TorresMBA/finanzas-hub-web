@@ -185,6 +185,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'ledger.transfer.same_account': 'Una transferencia va de una cuenta a otra distinta.',
   'ledger.transfer.amount_mismatch': 'Entre dos cuentas de la misma moneda llega lo mismo que sale.',
   'ledger.transfer.destination_amount_required': 'Las cuentas tienen monedas distintas: indica cuánto llega a la cuenta de destino.',
+  'ledger.transfer.not_editable': 'Esta transferencia no se edita. Anúlala y regístrala de nuevo.',
   'ledger.transfer.different_owners': 'Las dos cuentas de una transferencia deben ser tuyas.',
   'ledger.transfer.same_book': 'Las dos cuentas están en el mismo libro: elige «Este libro» para transferir entre ellas.',
   'ledger.card.terms_required': 'Una tarjeta necesita su línea de crédito y su día de pago.',

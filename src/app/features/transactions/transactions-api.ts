@@ -5,6 +5,7 @@ import {
   ExchangeRate,
   OperationKind,
   OperationStatus,
+  EditTransferRequest,
   PostBookTransferRequest,
   PostTransferRequest,
   Transaction,
@@ -163,6 +164,11 @@ export class TransactionsApi {
   /** Moves money between two accounts of the person. It comes back as a movement like any other. */
   transfer(body: PostTransferRequest, key: string): Promise<Transaction> {
     return firstValueFrom(this.http.post<Transaction>(`${this.base()}/transfers`, body, { context: new HttpContext().set(IDEMPOTENCY_KEY, key) }));
+  }
+
+  /** Replaces what a transfer within this book says; without a fee, the one it had is voided. */
+  editTransfer(transferId: string, body: EditTransferRequest): Promise<Transaction> {
+    return firstValueFrom(this.http.patch<Transaction>(`${this.base()}/transfers/${transferId}`, body));
   }
 
   /** Moves money to an account of another book of the person. Each book keeps its own leg; this one comes back. */
