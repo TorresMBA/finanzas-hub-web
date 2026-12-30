@@ -100,7 +100,7 @@ const PAYMENT: Transaction = {
     toAccountId: 'a-visa', toAccountName: 'Visa', amountIn: 500, currencyIn: 'PEN', isCardPayment: true,
   },
 };
-const page = (...items: Transaction[]): TransactionPage => ({ items, nextCursor: null, totals: [], baseTotals: null });
+const page = (...items: Transaction[]): TransactionPage => ({ items, nextCursor: null, totals: [], baseTotals: null, balances: null });
 
 describe('Accounts', () => {
   let fixture: ComponentFixture<Accounts>;
