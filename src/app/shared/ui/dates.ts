@@ -1,8 +1,20 @@
 // Business dates travel as "2026-10-12": a day in the person's calendar, not an instant. They are built and
 // read here part by part, never through Date's parser, which would shift them by the time zone.
 
-const DAY = new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
-const SHORT = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short' });
+// The order of day and month is the one chosen in Preferencias; the names are always in Spanish, like every other word.
+
+import { formats } from './formats';
+
+const WEEKDAY = new Intl.DateTimeFormat('es-PE', { weekday: 'long' });
+const LONG_MONTH = new Intl.DateTimeFormat('es-PE', { month: 'long' });
+const MONTH = new Intl.DateTimeFormat('es-PE', { month: 'short' });
+
+// On its own, Intl gives a month in es-PE a capital letter; inside a sentence it has none.
+const longMonth = (date: Date) => LONG_MONTH.format(date).toLowerCase();
+const shortMonth = (date: Date) => MONTH.format(date).replace('.', '').toLowerCase();
+
+/** Whether the person writes the day before the month. */
+const dayFirst = () => formats().dateFormat.startsWith('dd');
 
 function toDate(iso: string): Date {
   const [year, month, day] = iso.split('-').map(Number);
@@ -30,20 +42,38 @@ export function monthRange(year: number, month: number): { from: string; to: str
   return { from: toIsoDate(new Date(year, month - 1, 1)), to: toIsoDate(new Date(year, month, 0)) };
 }
 
-/** "Lunes, 12 de octubre" */
+/** "Lunes, 12 de octubre", or "Lunes, octubre 12" with the month first. */
 export function formatDay(iso: string): string {
-  const text = DAY.format(toDate(iso));
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  const date = toDate(iso);
+  const weekday = WEEKDAY.format(date);
+  const month = longMonth(date);
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${dayFirst() ? `${date.getDate()} de ${month}` : `${month} ${date.getDate()}`}`;
 }
 
-/** "12 oct" */
+/** "12 oct", or "oct 12" with the month first. */
 export function formatShortDate(iso: string): string {
-  return SHORT.format(toDate(iso)).replace('.', '');
+  const date = toDate(iso);
+  const month = shortMonth(date);
+  return dayFirst() ? `${date.getDate()} ${month}` : `${month} ${date.getDate()}`;
 }
 
-const MONTH = new Intl.DateTimeFormat('es-PE', { month: 'short' });
+/** "12/10/2026", "10/12/2026" or "2026-10-12": a date with its year, exactly as chosen in Preferencias. */
+export function formatFullDate(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  return formats().dateFormat.replace('yyyy', year).replace('MM', month).replace('dd', day);
+}
+
+/** "08:05 p. m.", or "08:05 PM" in the United States: an instant, in the time zone of the device. */
+export function formatTime(instant: Date): string {
+  return instant.toLocaleTimeString(formats().locale, { hour: '2-digit', minute: '2-digit' });
+}
+
+/** "octubre" */
+export function formatLongMonth(year: number, month: number): string {
+  return longMonth(new Date(year, month - 1, 1));
+}
 
 /** "oct": a month (1 to 12) as the charts and summaries name it. */
 export function formatShortMonth(year: number, month: number): string {
-  return MONTH.format(new Date(year, month - 1, 1)).replace('.', '').toLowerCase();
+  return shortMonth(new Date(year, month - 1, 1));
 }

@@ -38,7 +38,7 @@
 
       <section class="card month" [attr.aria-label]="period.label()">
         <div class="weekdays" aria-hidden="true">
-          @for (weekday of weekdays; track weekday) {
+          @for (weekday of weekdays(); track weekday) {
             <span>{{ weekday }}</span>
           }
         </div>

@@ -7,6 +7,7 @@ import { SessionStore } from '../../core/auth/session-store';
 import { PeriodStore } from '../../core/period/period-store';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { formatShortMonth } from '../../shared/ui/dates';
+import { formatNumber } from '../../shared/ui/formats';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { ErrorState } from '../../shared/ui/error-state';
 import { Icon } from '../../shared/ui/icon';
@@ -43,7 +44,7 @@ function change(current: number, previous: number): number | null {
 }
 
 function percent(value: number): string {
-  return `${sign(value)}${Math.abs(value).toLocaleString('es-PE', { maximumFractionDigits: 1 })} %`;
+  return `${sign(value)}${formatNumber(Math.abs(value), { max: 1 })} %`;
 }
 
 function sign(value: number): string {
@@ -154,7 +155,7 @@ export class Reports {
     return [
       { label: 'Ingresos', value: formatMoney(current.income, currency), note: income === null ? 'Sin ingresos antes' : `${percent(income)} vs. anterior`, tone: changeTone(income, true) },
       { label: 'Gastos', value: formatMoney(current.expense, currency), note: expenseNote(expense, Number(current.goalFundedExpense), currency), tone: changeTone(expense, false) },
-      { label: 'Ahorro', value: formatMoney(current.savings, currency), note: rate === null ? 'Sin ingresos en el periodo' : `${rate.toLocaleString('es-PE')} % de tus ingresos`, tone: Number(current.savings) < 0 ? 'bad' : '' },
+      { label: 'Ahorro', value: formatMoney(current.savings, currency), note: rate === null ? 'Sin ingresos en el periodo' : `${formatNumber(rate)} % de tus ingresos`, tone: Number(current.savings) < 0 ? 'bad' : '' },
       { label: 'Gasto promedio diario', value: formatMoney(current.dailyExpense, currency), note: `En ${current.days} ${Number(current.days) === 1 ? 'día' : 'días'}`, tone: '' },
     ];
   });
@@ -210,7 +211,7 @@ export class Reports {
       return {
         month: month.month,
         label: formatShortMonth(year, number),
-        text: rate === null ? '—' : `${rate.toLocaleString('es-PE', { maximumFractionDigits: 0 })}%`,
+        text: rate === null ? '—' : `${formatNumber(rate, { max: 0 })}%`,
         height: rate === null ? 0 : Math.max(2, (Math.abs(rate) / top) * 100),
         negative: rate !== null && rate < 0,
         targetHeight: target === null ? null : (target / top) * 100,

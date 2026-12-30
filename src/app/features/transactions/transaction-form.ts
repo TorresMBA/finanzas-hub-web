@@ -9,7 +9,8 @@ import { newIdempotencyKey } from '../../core/http/api-interceptors';
 import { TODAY } from '../../core/period/period-store';
 import { WorkspaceStore, workspaceLabel } from '../../core/workspace/workspace-store';
 import { AccountPicker, accountGroups } from '../../shared/ui/account-picker';
-import { sameDayNextMonth, todayIso } from '../../shared/ui/dates';
+import { formatLongMonth, sameDayNextMonth, todayIso } from '../../shared/ui/dates';
+import { formatNumber } from '../../shared/ui/formats';
 import { Dialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Field } from '../../shared/ui/field';
@@ -69,7 +70,6 @@ const TYPES: readonly { value: FormType; label: string }[] = [
   { value: 'transfer', label: 'Transferencia' },
 ];
 
-const MONTH = new Intl.DateTimeFormat('es-PE', { month: 'long' });
 
 /** An amount greater than zero with the decimals its currency allows; the message says how many. */
 function amountError(text: string, currency: string): { kind: string; message: string } | undefined {
@@ -91,7 +91,7 @@ function costOf(cost: number, over: number, currency: string): FxRow {
     return { label: '', value: 'Sin costo', tone: 'good' };
   }
 
-  const share = over ? ` (${((cost / over) * 100).toLocaleString('es-PE', { maximumFractionDigits: 1 })}%)` : '';
+  const share = over ? ` (${formatNumber((cost / over) * 100, { max: 1 })}%)` : '';
   return { label: '', value: `${formatMoney(-cost, currency)}${share}`, tone: cost > 0 ? 'bad' : 'good' };
 }
 
@@ -629,7 +629,7 @@ export class TransactionForm {
 
     const next = sameDayNextMonth(this.model().date || todayIso(this.today()));
     const [year, month, day] = next.split('-').map(Number);
-    return `Se registrará el día ${day} de cada mes, desde ${MONTH.format(new Date(year, month - 1, 1))}. La detienes en el Calendario.`;
+    return `Se registrará el día ${day} de cada mes, desde ${formatLongMonth(year, month)}. La detienes en el Calendario.`;
   });
 
   constructor() {

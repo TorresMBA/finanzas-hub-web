@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { Conversion, OriginalPrice, Transaction, Transfer } from '../../core/api/api-types';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { formatDay, formatShortDate } from '../../shared/ui/dates';
+import { formatNumber } from '../../shared/ui/formats';
 import { FxBreakdown, FxRow } from '../../shared/ui/fx-breakdown';
 import { IconTile } from '../../shared/ui/icon-tile';
 import { MoneyPipe, formatMoney, formatRate } from '../../shared/ui/money';
@@ -22,7 +23,7 @@ function surcharge(cost: number, over: number, currency: string): string {
     return 'Sin costo';
   }
 
-  const share = over ? ` (${((cost / over) * 100).toLocaleString('es-PE', { maximumFractionDigits: 1 })}%)` : '';
+  const share = over ? ` (${formatNumber((cost / over) * 100, { max: 1 })}%)` : '';
   return `${formatMoney(-cost, currency)}${share}`;
 }
 

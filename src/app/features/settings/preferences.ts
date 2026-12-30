@@ -24,10 +24,10 @@ type Theme = 'dark' | 'light';
           <div class="alert alert--ok" role="status">Preferencias guardadas.</div>
         }
         <div class="row">
-          <app-field label="Idioma y región">
+          <app-field label="Región">
             <select class="input" [formField]="preferencesForm.locale">
-              <option value="es-PE">Español (Perú)</option>
-              <option value="en-US">English (US)</option>
+              <option value="es-PE">Perú (8:05 p. m.)</option>
+              <option value="en-US">Estados Unidos (8:05 PM)</option>
             </select>
           </app-field>
           <app-field label="Formato de fecha">
