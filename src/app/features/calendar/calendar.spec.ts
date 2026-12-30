@@ -115,6 +115,6 @@ describe('Calendar', () => {
 
     expect(texts('.weekdays span')).toEqual(['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']);
     // Four empty cells, Sunday to Wednesday, before Thursday the 1st.
-    expect(Array.from(element.querySelector('.week')!.children).map((cell) => cell.classList.contains('day--empty'))).toEqual([true, true, true, true, false, false, false]);
+    expect([...element.querySelector('.week')!.children].map((cell) => cell.classList.contains('day--empty'))).toEqual([true, true, true, true, false, false, false]);
   });
 });

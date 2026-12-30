@@ -19,11 +19,11 @@ describe('dates', () => {
 
   it('takes the time from the region, and money reads the same in both', () => {
     const evening = new Date(2026, 9, 5, 20, 5);
-    expect(formatTime(evening).replace(/\s/g, ' ')).toBe('08:05 p. m.');
+    expect(formatTime(evening).replaceAll(/\s/g, ' ')).toBe('08:05 p. m.');
     expect(formatMoney(-1234.5, 'PEN')).toBe('−S/ 1,234.50');
 
     useFormats({ locale: 'en-US', dateFormat: 'dd/MM/yyyy' });
-    expect(formatTime(evening).replace(/\s/g, ' ')).toBe('08:05 PM');
+    expect(formatTime(evening).replaceAll(/\s/g, ' ')).toBe('08:05 PM');
     expect(formatMoney(-1234.5, 'PEN')).toBe('−S/ 1,234.50');
   });
 });
