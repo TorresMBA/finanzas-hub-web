@@ -509,8 +509,8 @@ export class TransactionForm {
   private readonly ownAccounts = computed(() => {
     const target = this.target();
     const transaction = target.mode === 'edit' ? target.transaction : null;
-    const current = [transaction?.accountId, transaction?.transfer?.fromAccountId, transaction?.transfer?.toAccountId];
-    return this.accounts().filter((account) => !isManagedAccount(account.type) && (!account.isArchived || current.includes(account.id)));
+    const current = new Set([transaction?.accountId, transaction?.transfer?.fromAccountId, transaction?.transfer?.toAccountId]);
+    return this.accounts().filter((account) => !isManagedAccount(account.type) && (!account.isArchived || current.has(account.id)));
   });
 
   protected readonly originGroups = computed(() => accountGroups(this.ownAccounts(), this.baseCurrency()));
@@ -797,66 +797,74 @@ export class TransactionForm {
 
   private initialModel(): TransactionFormModel {
     const target = this.target();
-    const blank = { toBookId: '', toAccountId: '', destinationAmount: '', fee: '', priceCurrency: '', charged: '', fxRate: '' };
     if (target.mode === 'edit') {
       const { transaction } = target;
-      const { transfer } = transaction;
-      const kept = {
-        ...blank,
-        description: transaction.description,
-        date: transaction.occurredOn,
-        note: transaction.note ?? '',
-        categoryId: '',
-        tags: '',
-        pending: false,
-        repeat: false,
-        merchant: '',
-      };
-      if (transfer) {
-        // Told from its origin, whichever side the list was looking at.
-        const leaving = currencyDecimals(transfer.currencyOut);
-        return {
-          ...kept,
-          type: 'transfer',
-          accountId: transfer.fromAccountId,
-          amount: Number(transfer.amountOut).toFixed(leaving),
-          toAccountId: transfer.toAccountId,
-          destinationAmount: transfer.currencyIn === transfer.currencyOut ? '' : Number(transfer.amountIn).toFixed(currencyDecimals(transfer.currencyIn)),
-          fee: transfer.fee ? Number(transfer.fee).toFixed(leaving) : '',
-        };
-      }
-
-      const price = transaction.originalPrice;
-      const decimals = currencyDecimals(transaction.currency);
-      return {
-        ...kept,
-        type: transaction.kind === 'income' ? 'income' : 'expense',
-        // A price in another currency is edited as it was entered: the price, and what was charged apart.
-        amount: price ? Number(price.amount).toFixed(currencyDecimals(price.currency)) : Number(transaction.amount).toFixed(decimals),
-        priceCurrency: price?.currency ?? '',
-        charged: price ? Number(transaction.amount).toFixed(decimals) : '',
-        fxRate: transaction.conversion?.isManual ? String(Number(transaction.conversion.rate)) : '',
-        categoryId: transaction.category?.id ?? '',
-        accountId: transaction.accountId,
-        tags: transaction.tags.join(', '),
-        pending: transaction.status === 'pending',
-        merchant: transaction.merchant ?? '',
-      };
+      return transaction.transfer ? transferModel(transaction, transaction.transfer) : movementModel(transaction);
     }
 
-    return {
-      ...blank,
-      type: 'expense',
-      amount: '',
-      description: '',
-      categoryId: '',
-      accountId: target.accountId ?? '',
-      date: todayIso(this.today()),
-      tags: '',
-      pending: false,
-      repeat: false,
-      merchant: '',
-      note: '',
-    };
+    return { ...BLANK_MODEL, accountId: target.accountId ?? '', date: todayIso(this.today()) };
   }
+}
+
+const BLANK_MODEL: TransactionFormModel = {
+  type: 'expense',
+  amount: '',
+  description: '',
+  categoryId: '',
+  accountId: '',
+  date: '',
+  tags: '',
+  pending: false,
+  repeat: false,
+  merchant: '',
+  note: '',
+  toBookId: '',
+  toAccountId: '',
+  destinationAmount: '',
+  fee: '',
+  priceCurrency: '',
+  charged: '',
+  fxRate: '',
+};
+
+/** What an edit keeps of any movement, transfer or not. */
+function keptModel(transaction: Transaction): TransactionFormModel {
+  return { ...BLANK_MODEL, description: transaction.description, date: transaction.occurredOn, note: transaction.note ?? '' };
+}
+
+/** A transfer told from its origin, whichever side the list was looking at. */
+function transferModel(transaction: Transaction, transfer: NonNullable<Transaction['transfer']>): TransactionFormModel {
+  const leaving = currencyDecimals(transfer.currencyOut);
+  return {
+    ...keptModel(transaction),
+    type: 'transfer',
+    accountId: transfer.fromAccountId,
+    amount: Number(transfer.amountOut).toFixed(leaving),
+    toAccountId: transfer.toAccountId,
+    destinationAmount: transfer.currencyIn === transfer.currencyOut ? '' : Number(transfer.amountIn).toFixed(currencyDecimals(transfer.currencyIn)),
+    fee: transfer.fee ? Number(transfer.fee).toFixed(leaving) : '',
+  };
+}
+
+function movementModel(transaction: Transaction): TransactionFormModel {
+  return {
+    ...keptModel(transaction),
+    ...chargeModel(transaction),
+    type: transaction.kind === 'income' ? 'income' : 'expense',
+    fxRate: transaction.conversion?.isManual ? String(Number(transaction.conversion.rate)) : '',
+    categoryId: transaction.category?.id ?? '',
+    accountId: transaction.accountId,
+    tags: transaction.tags.join(', '),
+    pending: transaction.status === 'pending',
+    merchant: transaction.merchant ?? '',
+  };
+}
+
+/** A price in another currency is edited as it was entered: the price, and what was charged apart. */
+function chargeModel(transaction: Transaction): Pick<TransactionFormModel, 'amount' | 'priceCurrency' | 'charged'> {
+  const total = Number(transaction.amount).toFixed(currencyDecimals(transaction.currency));
+  const price = transaction.originalPrice;
+  return price
+    ? { amount: Number(price.amount).toFixed(currencyDecimals(price.currency)), priceCurrency: price.currency, charged: total }
+    : { amount: total, priceCurrency: '', charged: '' };
 }
