@@ -45,6 +45,7 @@ export type ExchangeRate = Schemas['ExchangeRateResponse'];
 export type CurrencyInfo = Schemas['CurrencyResponse'];
 export type Conversion = Schemas['ConversionResponse'];
 export type OriginalPrice = Schemas['OriginalPriceResponse'];
+export type EditTransferRequest = Schemas['EditTransferRequest'];
 export type PostTransferRequest = Schemas['PostTransferRequest'];
 export type PostBookTransferRequest = Schemas['PostBookTransferRequest'];
 export type PayCreditCardRequest = Schemas['PayCreditCardRequest'];

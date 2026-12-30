@@ -377,6 +377,36 @@ describe('Transactions', () => {
     expect(element.querySelector('[role="status"]')?.textContent).toBe('Transferencia de S/ 375.00 registrada.');
   });
 
+  it('edits a transfer from its origin, whichever side the list shows, and keeps an account archived since', async () => {
+    const charged = { ...TRANSFER.transfer!, fee: 5 };
+    lists([BCP, { ...DOLLARS, isArchived: true }, { ...BCP, id: 'a-interbank', name: 'Interbank' }]);
+    listRequest().flush(page([{ ...TRANSFER, isEditable: true, amount: 100, signedAmount: 100, currency: 'USD', accountId: 'a-usd', transfer: charged }]));
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('.row')!.click();
+    await settle();
+    await click('Editar');
+
+    expect(element.querySelector('app-transaction-form h2')?.textContent).toBe('Editar transferencia');
+    expect(texts('app-transaction-form [aria-label="Tipo"]')).toEqual([]);
+    expect(texts('app-transaction-form app-account-picker .trigger strong')).toEqual(['BCP', 'BCP Dólares']);
+    // Another book is not offered: the transfer stays in this one.
+    expect(texts('app-transaction-form label .label')).not.toContain('Libro que recibe');
+    await fill('Monto que envías', '380');
+    await fill('Comisión cobrada (opcional)', '');
+    element.querySelector('app-transaction-form form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+
+    const request = http.expectOne({ method: 'PATCH', url: `${BASE}/transfers/t-transfer` });
+    expect(request.request.body).toEqual({
+      fromAccountId: 'a-bcp', toAccountId: 'a-usd', amount: 380, destinationAmount: 100, occurredOn: '2026-10-11', description: 'Transferencia', note: null, fee: null,
+    });
+    request.flush(TRANSFER);
+    await settle();
+    listRequest().flush(page([TRANSFER]));
+    await settle();
+    expect(element.querySelector('[role="status"]')?.textContent).toBe('«Transferencia» guardado.');
+  });
+
   it('sends money to an account of another book of the person, asking that book for its accounts', async () => {
     await open();
     await click('addNueva transacción');
