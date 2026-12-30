@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { onMovementSaved } from '../../core/movements/movements-feed';
 import { Account, CalendarItem, CalendarPeriod, Category, RecurringRule } from '../../core/api/api-types';
 import { errorMessage } from '../../core/errors/error-messages';
+import { SessionStore } from '../../core/auth/session-store';
 import { PeriodStore } from '../../core/period/period-store';
 import { formatDay, formatShortDate, monthRange, toIsoDate } from '../../shared/ui/dates';
 import { EmptyState } from '../../shared/ui/empty-state';
@@ -52,9 +53,13 @@ function matches(item: CalendarItem, filter: Filter): boolean {
 export class Calendar {
   private readonly api = inject(CalendarApi);
   protected readonly period = inject(PeriodStore);
+  private readonly session = inject(SessionStore);
+
+  /** How many days after Monday the person's week starts: Sunday closes a week for some and opens it for others. */
+  private readonly weekOffset = computed(() => (this.session.user()?.preferences.weekStart === 'sunday' ? 6 : 0));
+  protected readonly weekdays = computed(() => [...WEEKDAYS.slice(this.weekOffset()), ...WEEKDAYS.slice(0, this.weekOffset())]);
 
   protected readonly filters = FILTERS;
-  protected readonly weekdays = WEEKDAYS;
   protected readonly kindLook = KIND_LOOK;
   protected readonly frequencyLabels = FREQUENCY_LABELS;
   protected readonly ruleStatusLabels = RULE_STATUS_LABELS;
@@ -103,11 +108,11 @@ export class Calendar {
     return today >= from && today <= to ? today : from;
   });
 
-  /** The month as weeks from Monday to Sunday; the days of other months are empty cells. */
+  /** The month as weeks, from the day the person's week starts; the days of other months are empty cells. */
   protected readonly weeks = computed(() => {
     const { year, month } = this.period.month();
     const days = new Date(year, month, 0).getDate();
-    const leading = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+    const leading = (new Date(year, month - 1, 1).getDay() + 6 - this.weekOffset() + 7) % 7;
     const cells: ({ date: string; day: number; pills: CalendarItem[]; more: number } | null)[] = Array.from({ length: leading }, () => null);
     for (let day = 1; day <= days; day++) {
       const date = toIsoDate(new Date(year, month - 1, day));

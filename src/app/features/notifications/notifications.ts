@@ -7,7 +7,7 @@ import { errorMessage } from '../../core/errors/error-messages';
 import { NotificationCenter } from '../../core/notifications/notification-center';
 import { TODAY } from '../../core/period/period-store';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
-import { toIsoDate } from '../../shared/ui/dates';
+import { formatShortDate, formatTime, toIsoDate } from '../../shared/ui/dates';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { ErrorState } from '../../shared/ui/error-state';
 import { Field } from '../../shared/ui/field';
@@ -18,8 +18,6 @@ import { Skeleton } from '../../shared/ui/skeleton';
 import { CATEGORY_LOOK, NotificationsApi } from './notifications-api';
 import { WhatsAppChannel } from './whatsapp-channel';
 
-const TIME = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit' });
-const DATE = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short' });
 
 /** The categories in the order they are offered, with the fields of the form that say where each one goes. */
 const CHANNEL_ROWS = [
@@ -106,7 +104,7 @@ export class Notifications {
       const group = day === today ? groups[0] : day === yesterday ? groups[1] : groups[2];
       group.items.push({
         notification,
-        when: group === groups[2] ? DATE.format(created).replace('.', '') : TIME.format(created),
+        when: group === groups[2] ? formatShortDate(toIsoDate(created)) : formatTime(created),
         color: SEVERITY_COLOR[notification.severity],
         icon: CATEGORY_LOOK[notification.category].icon,
       });
