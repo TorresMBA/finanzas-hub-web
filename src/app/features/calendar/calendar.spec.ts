@@ -3,9 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { CalendarItem, CalendarPeriod } from '../../core/api/api-types';
+import { SessionStore } from '../../core/auth/session-store';
 import { apiErrorInterceptor } from '../../core/http/api-interceptors';
 import { TODAY } from '../../core/period/period-store';
-import { TEST_WORKSPACE, provideSession } from '../../core/testing/signed-in';
+import { TEST_USER, TEST_WORKSPACE, provideSession } from '../../core/testing/signed-in';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { Calendar } from './calendar';
 
@@ -48,22 +49,23 @@ describe('Calendar', () => {
   let element: HTMLElement;
   let http: HttpTestingController;
 
-  beforeEach(async () => {
+  async function create(user = TEST_USER): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideHttpClient(withInterceptors([apiErrorInterceptor])),
         provideHttpClientTesting(),
-        provideSession(),
+        provideSession(user),
         { provide: TODAY, useValue: () => new Date(2026, 9, 13) },
       ],
     });
+    await TestBed.inject(SessionStore).ensureLoaded();
     await TestBed.inject(WorkspaceStore).ensureLoaded();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Calendar);
     element = fixture.nativeElement;
     TestBed.tick();
-  });
+  }
 
   afterEach(() => http.verify());
 
@@ -83,6 +85,7 @@ describe('Calendar', () => {
   const texts = (selector: string) => Array.from(element.querySelectorAll(selector)).map((node) => node.textContent?.replace(/\s+/g, ' ').trim());
 
   it('lays the month out from Monday, opens on today and registers a date that was waiting', async () => {
+    await create();
     await load();
 
     // October 2026 starts on a Thursday: three empty cells before the 1st.
@@ -104,5 +107,14 @@ describe('Calendar', () => {
     http.expectOne(`${BASE}/recurring-rules`).flush([]);
     await fixture.whenStable();
     expect(texts('[role="status"]')).toEqual(['«Seguro» registrado.']);
+  });
+
+  it('starts the week on Sunday for who chose it', async () => {
+    await create({ ...TEST_USER, preferences: { ...TEST_USER.preferences, weekStart: 'sunday' } });
+    await load();
+
+    expect(texts('.weekdays span')).toEqual(['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']);
+    // Four empty cells, Sunday to Wednesday, before Thursday the 1st.
+    expect(Array.from(element.querySelector('.week')!.children).map((cell) => cell.classList.contains('day--empty'))).toEqual([true, true, true, true, false, false, false]);
   });
 });

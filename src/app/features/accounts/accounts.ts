@@ -1,3 +1,4 @@
+import { valueOf } from '../../core/api/value-of';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { onMovementSaved } from '../../core/movements/movements-feed';
@@ -90,7 +91,7 @@ export class Accounts {
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  protected readonly all = computed(() => this.accounts.value() ?? []);
+  protected readonly all = computed(() => valueOf(this.accounts) ?? []);
   protected readonly active = computed(() => this.all().filter((account) => !account.isArchived));
   protected readonly archivedCount = computed(() => this.all().length - this.active().length);
 
@@ -99,7 +100,7 @@ export class Accounts {
    * the same figures as the home page. Empty until the workspace has a base currency.
    */
   protected readonly stats = computed(() => {
-    const worth = this.netWorth.value();
+    const worth = valueOf(this.netWorth);
     const currency = worth?.baseCurrency;
     return worth && currency
       ? [
@@ -112,7 +113,7 @@ export class Accounts {
 
   /** The other currencies the person has money in, each with the rate that brings it to the base one. */
   protected readonly rates = computed(() => {
-    const summary = this.summary.value();
+    const summary = valueOf(this.summary);
     const baseCurrency = summary?.baseCurrency;
     return summary && baseCurrency
       ? summary.currencies.filter((position) => position.currency !== baseCurrency).map((position) => ({ currency: position.currency, baseCurrency, rate: position.rate }))

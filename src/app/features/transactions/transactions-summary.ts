@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { BaseTotals, CurrencyTotals } from '../../core/api/api-types';
+import { BaseTotals, CurrencyTotals, PeriodBalances } from '../../core/api/api-types';
 import { Icon } from '../../shared/ui/icon';
 import { AMOUNTS_HIDDEN, Amount, formatMoney } from '../../shared/ui/money';
 import { RateBook } from './transactions-api';
@@ -23,7 +23,8 @@ function toneOf(net: Amount, income = false): Kpi['tone'] {
 /**
  * Income, expenses and net of what the list shows. With several currencies: everything brought to the base one, each
  * amount at its own day's rate, and a row per currency that filters the list by it. With one currency: its own
- * amounts, and what they are worth in the base one today.
+ * amounts, and what they are worth in the base one today. Below, what the accounts held at both ends of the month:
+ * an opening balance is not income, so without it a new account would look like money lost.
  */
 @Component({
   selector: 'app-transactions-summary',
@@ -43,6 +44,38 @@ function toneOf(net: Amount, income = false): Kpi['tone'] {
           </div>
         }
       </dl>
+      @if (balanceKpis(); as figures) {
+        <dl class="kpis balances">
+          @for (kpi of figures; track kpi.label) {
+            <div>
+              <dt>{{ kpi.label }}</dt>
+              <dd>{{ kpi.value }}</dd>
+              <dd class="note">{{ kpi.note }}</dd>
+            </div>
+          }
+        </dl>
+        @if (opened().length > 0) {
+          <details>
+            <summary>{{ opened().length === 1 ? 'Ver la cuenta abierta' : 'Ver las ' + opened().length + ' cuentas abiertas' }}</summary>
+            <ul>
+              @for (account of opened(); track account.id) {
+                <li>
+                  <span>{{ account.name }}</span>
+                  <span
+                    ><strong>{{ account.amount }}</strong>
+                    @if (account.converted) {
+                      <span class="muted">{{ account.converted }}</span>
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+          </details>
+        }
+        @if (other(); as amount) {
+          <p class="hint">Además, {{ amount }} por transferencias con cuentas que no entran aquí (metas, otros espacios o las que dejas fuera), ajustes de saldo o tipo de cambio.</p>
+        }
+      }
       @if (rows().length > 0) {
         <table>
           <thead>
@@ -136,6 +169,34 @@ function toneOf(net: Amount, income = false): Kpi['tone'] {
         color: var(--mu);
       }
     }
+    details {
+      font-size: 12.5px;
+
+      summary {
+        width: fit-content;
+        cursor: pointer;
+        font-weight: 700;
+        color: var(--tx2);
+      }
+      ul {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      li {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 2px 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      .muted {
+        margin-left: 6px;
+      }
+    }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -212,6 +273,10 @@ export class TransactionsSummary {
   private readonly amountsHidden = inject(AMOUNTS_HIDDEN);
   readonly totals = input.required<readonly CurrencyTotals[]>();
   readonly baseTotals = input.required<BaseTotals | null>();
+  /** What the accounts held at both ends of the month; null when the list does not cover all of it. */
+  readonly balances = input<PeriodBalances | null>(null);
+  /** Whether the month shown is the one in progress, which can still change. */
+  readonly isCurrentMonth = input(true);
   readonly rates = input.required<RateBook>();
   /** The currency the list is filtered by; empty for all of them. */
   readonly currency = input.required<string>();
@@ -263,6 +328,41 @@ export class TransactionsSummary {
     ];
   });
 
+  protected readonly balanceKpis = computed<readonly Omit<Kpi, 'tone'>[] | null>(() => {
+    const balances = this.balances();
+    if (!balances) {
+      return null;
+    }
+
+    const money = (amount: Amount) => formatMoney(amount, balances.currency, { hidden: this.amountsHidden() });
+    const current = this.isCurrentMonth();
+    return [
+      { label: 'Saldo al empezar el mes', value: money(balances.start), note: 'Antes del día 1' },
+      ...(balances.openedAccounts.length > 0
+        ? [{ label: current ? 'Cuentas abiertas este mes' : 'Cuentas abiertas ese mes', value: money(balances.opened), note: 'No es un ingreso' }]
+        : []),
+      { label: 'Saldo al terminar el mes', value: money(balances.end), note: current ? 'Con lo registrado hasta ahora' : 'Según tus cuentas' },
+    ];
+  });
+
+  /** The accounts behind "Cuentas abiertas este mes", each in its own currency. */
+  protected readonly opened = computed(() => {
+    const balances = this.balances();
+    const hidden = this.amountsHidden();
+    return (balances?.openedAccounts ?? []).map((account) => ({
+      id: account.accountId,
+      name: account.name,
+      amount: formatMoney(account.amount, account.currency, { hidden }),
+      converted: account.currency === balances!.currency ? null : this.convertedOpening(account.convertedAmount, balances!.currency),
+    }));
+  });
+
+  /** What moved the balance without being income, an expense or a new account; null when nothing did. */
+  protected readonly other = computed(() => {
+    const balances = this.balances();
+    return balances && Number(balances.other) !== 0 ? formatMoney(balances.other, balances.currency, { signed: true, hidden: this.amountsHidden() }) : null;
+  });
+
   protected readonly rows = computed(() => {
     const base = this.converted();
     if (!base) {
@@ -280,9 +380,13 @@ export class TransactionsSummary {
   });
 
   protected readonly missing = computed(() => {
-    const currencies = this.converted()?.missingRates ?? [];
+    const currencies = [...new Set([...(this.converted()?.missingRates ?? []), ...(this.balances()?.missingRates ?? [])])].sort((a, b) => a.localeCompare(b));
     return currencies.length > 0 ? currencies.join(', ') : null;
   });
+
+  private convertedOpening(amount: Amount | null, currency: string): string {
+    return amount === null ? 'Sin tipo de cambio' : `≈ ${formatMoney(amount, currency, { hidden: this.amountsHidden() })}`;
+  }
 
   private baseNet(total: CurrencyTotals, baseCurrency: string): string {
     if (total.currency === baseCurrency) {

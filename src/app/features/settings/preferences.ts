@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormField, form, max, min, submit } from '@angular/forms/signals';
 import { SessionStore } from '../../core/auth/session-store';
 import { errorMessage } from '../../core/errors/error-messages';
+import { PrivacyStore } from '../../core/privacy/privacy-store';
 import { ThemeStore } from '../../core/theme/theme-store';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { Field } from '../../shared/ui/field';
@@ -24,10 +25,10 @@ type Theme = 'dark' | 'light';
           <div class="alert alert--ok" role="status">Preferencias guardadas.</div>
         }
         <div class="row">
-          <app-field label="Idioma y región">
+          <app-field label="Región">
             <select class="input" [formField]="preferencesForm.locale">
-              <option value="es-PE">Español (Perú)</option>
-              <option value="en-US">English (US)</option>
+              <option value="es-PE">Perú (8:05 p. m.)</option>
+              <option value="en-US">Estados Unidos (8:05 PM)</option>
             </select>
           </app-field>
           <app-field label="Formato de fecha">
@@ -66,7 +67,7 @@ type Theme = 'dark' | 'light';
         </div>
         <label class="check">
           <input type="checkbox" [formField]="preferencesForm.hideBalances" />
-          <span>Ocultar los saldos hasta que yo los muestre</span>
+          <span>Ocultar los saldos al entrar, hasta que yo los muestre</span>
         </label>
         <button class="button button--primary" type="submit" [disabled]="busy()">Guardar</button>
       </form>
@@ -91,6 +92,7 @@ type Theme = 'dark' | 'light';
 export class SettingsPreferences {
   private readonly session = inject(SessionStore);
   private readonly theme = inject(ThemeStore);
+  private readonly privacy = inject(PrivacyStore);
   protected readonly workspaces = inject(WorkspaceStore);
 
   protected readonly model = signal(this.initial());
@@ -109,12 +111,16 @@ export class SettingsPreferences {
       this.saved.set(false);
       try {
         const value = this.model();
+        const hidBalances = this.session.user()?.preferences.hideBalances ?? false;
         await this.session.updatePreferences({
           ...value,
           defaultWorkspaceId: value.defaultWorkspaceId || null,
           savingsRateTarget: value.savingsRateTarget > 0 ? value.savingsRateTarget : null,
         });
         this.theme.set(value.theme);
+        if (value.hideBalances !== hidBalances) {
+          this.privacy.set(value.hideBalances);
+        }
         this.saved.set(true);
       } catch (error) {
         this.failure.set(errorMessage(error));

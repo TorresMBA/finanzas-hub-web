@@ -1,4 +1,5 @@
 import { InjectionToken, Pipe, PipeTransform, Signal, inject, signal } from '@angular/core';
+import { formatNumber } from './formats';
 
 /** An amount as the API sends it: a JSON number, or a string for values a number cannot hold exactly. */
 export type Amount = number | string;
@@ -23,8 +24,6 @@ let looks = new Map<string, CurrencyLook>(
   ].map((look) => [look.code, look]),
 );
 
-const numbers = new Map<number, Intl.NumberFormat>();
-
 /** Replaces what formatting knows of the currencies with the API's catalog. An empty list changes nothing. */
 export function useCurrencies(catalog: readonly CurrencyLook[]): void {
   if (catalog.length > 0) {
@@ -45,16 +44,6 @@ export function currencySymbol(code: string): string {
 /** How many decimals an amount in the currency carries: two unless the catalog says otherwise. */
 export function currencyDecimals(code: string): number {
   return looks.get(code)?.minorUnits ?? 2;
-}
-
-function numberWith(decimals: number): Intl.NumberFormat {
-  let format = numbers.get(decimals);
-  if (!format) {
-    format = new Intl.NumberFormat('es-PE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-    numbers.set(decimals, format);
-  }
-
-  return format;
 }
 
 export interface MoneyFormat {
@@ -78,13 +67,14 @@ export const AMOUNTS_HIDDEN = new InjectionToken<Signal<boolean>>('AMOUNTS_HIDDE
 export function formatMoney(amount: Amount, currency: string, format: MoneyFormat = {}): string {
   const value = Number(amount);
   const sign = value < 0 ? '−' : format.signed && value > 0 ? '+' : '';
-  const figure = format.hidden ? HIDDEN_FIGURE : numberWith(currencyDecimals(currency)).format(Math.abs(value));
+  const decimals = currencyDecimals(currency);
+  const figure = format.hidden ? HIDDEN_FIGURE : formatNumber(Math.abs(value), { min: decimals, max: decimals });
   return `${sign}${currencySymbol(currency)} ${figure}`;
 }
 
 /** "1 US$ = S/ 3.745": what one unit of a currency is worth in another. Three decimals, as banks quote it. */
 export function formatRate(rate: Amount, currency: string, quote: string): string {
-  return `1 ${currencySymbol(currency)} = ${currencySymbol(quote)} ${Number(rate).toLocaleString('es-PE', { minimumFractionDigits: 3, maximumFractionDigits: 4 })}`;
+  return `1 ${currencySymbol(currency)} = ${currencySymbol(quote)} ${formatNumber(rate, { min: 3, max: 4 })}`;
 }
 
 /**

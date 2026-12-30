@@ -1,5 +1,5 @@
 import { HttpClient, httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormField, email, form, maxLength, required, submit } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -35,6 +35,8 @@ export class SettingsWorkspace {
   private readonly router = inject(Router);
   protected readonly workspaces = inject(WorkspaceStore);
   private readonly session = inject(SessionStore);
+  private readonly injector = inject(Injector);
+  private readonly feedback = viewChild<ElementRef<HTMLElement>>('feedback');
   protected readonly label = workspaceLabel;
 
   protected readonly roleLabels = ROLE_LABELS;
@@ -235,6 +237,8 @@ export class SettingsWorkspace {
       this.failure.set(errorMessage(error));
     } finally {
       this.busy.set(false);
+      // The page is long: the answer to a button at its end has to come into view.
+      afterNextRender(() => this.feedback()?.nativeElement.scrollIntoView?.({ block: 'center' }), { injector: this.injector });
     }
   }
 }

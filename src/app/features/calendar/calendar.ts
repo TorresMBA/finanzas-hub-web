@@ -1,8 +1,10 @@
+import { valueOf } from '../../core/api/value-of';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { onMovementSaved } from '../../core/movements/movements-feed';
 import { Account, CalendarItem, CalendarPeriod, Category, RecurringRule } from '../../core/api/api-types';
 import { errorMessage } from '../../core/errors/error-messages';
+import { SessionStore } from '../../core/auth/session-store';
 import { PeriodStore } from '../../core/period/period-store';
 import { formatDay, formatShortDate, monthRange, toIsoDate } from '../../shared/ui/dates';
 import { EmptyState } from '../../shared/ui/empty-state';
@@ -52,9 +54,13 @@ function matches(item: CalendarItem, filter: Filter): boolean {
 export class Calendar {
   private readonly api = inject(CalendarApi);
   protected readonly period = inject(PeriodStore);
+  private readonly session = inject(SessionStore);
+
+  /** How many days after Monday the person's week starts: Sunday closes a week for some and opens it for others. */
+  private readonly weekOffset = computed(() => (this.session.user()?.preferences.weekStart === 'sunday' ? 6 : 0));
+  protected readonly weekdays = computed(() => [...WEEKDAYS.slice(this.weekOffset()), ...WEEKDAYS.slice(0, this.weekOffset())]);
 
   protected readonly filters = FILTERS;
-  protected readonly weekdays = WEEKDAYS;
   protected readonly kindLook = KIND_LOOK;
   protected readonly frequencyLabels = FREQUENCY_LABELS;
   protected readonly ruleStatusLabels = RULE_STATUS_LABELS;
@@ -78,10 +84,10 @@ export class Calendar {
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  protected readonly currency = computed(() => this.calendar.value()?.baseCurrency ?? '');
-  protected readonly today = computed(() => this.calendar.value()?.today ?? '');
+  protected readonly currency = computed(() => valueOf(this.calendar)?.baseCurrency ?? '');
+  protected readonly today = computed(() => valueOf(this.calendar)?.today ?? '');
 
-  private readonly items = computed(() => (this.calendar.value()?.items ?? []).filter((item) => matches(item, this.filter())));
+  private readonly items = computed(() => (valueOf(this.calendar)?.items ?? []).filter((item) => matches(item, this.filter())));
   private readonly byDay = computed(() => {
     const days = new Map<string, CalendarItem[]>();
     for (const item of this.items()) {
@@ -103,11 +109,11 @@ export class Calendar {
     return today >= from && today <= to ? today : from;
   });
 
-  /** The month as weeks from Monday to Sunday; the days of other months are empty cells. */
+  /** The month as weeks, from the day the person's week starts; the days of other months are empty cells. */
   protected readonly weeks = computed(() => {
     const { year, month } = this.period.month();
     const days = new Date(year, month, 0).getDate();
-    const leading = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+    const leading = (new Date(year, month - 1, 1).getDay() + 6 - this.weekOffset() + 7) % 7;
     const cells: ({ date: string; day: number; pills: CalendarItem[]; more: number } | null)[] = Array.from({ length: leading }, () => null);
     for (let day = 1; day <= days; day++) {
       const date = toIsoDate(new Date(year, month - 1, day));
@@ -137,11 +143,11 @@ export class Calendar {
 
   /** What is still to be paid or received from today on, the soonest first. */
   protected readonly upcoming = computed(() =>
-    (this.calendar.value()?.items ?? []).filter((item) => item.status !== 'confirmed' && item.date >= this.today()).slice(0, 6),
+    (valueOf(this.calendar)?.items ?? []).filter((item) => item.status !== 'confirmed' && item.date >= this.today()).slice(0, 6),
   );
 
   protected readonly stats = computed(() => {
-    const data = this.calendar.value();
+    const data = valueOf(this.calendar);
     const currency = data?.baseCurrency;
     if (!data || !currency) {
       return [];
@@ -160,7 +166,7 @@ export class Calendar {
   });
 
   /** The rules that still mean something: the ended ones are history. */
-  protected readonly liveRules = computed(() => (this.rules.value() ?? []).filter((rule) => rule.status !== 'ended'));
+  protected readonly liveRules = computed(() => (valueOf(this.rules) ?? []).filter((rule) => rule.status !== 'ended'));
 
   /** A day of the cycle of a card: a date to keep in mind, neither registered nor to be confirmed. */
   protected readonly isCardDate = (item: CalendarItem) => item.kind === 'cardDue' || item.kind === 'cardClosing';
@@ -170,13 +176,13 @@ export class Calendar {
   }
 
   protected openForm(): void {
-    if (!(this.accounts.value() ?? []).some((account) => !isManagedAccount(account.type))) {
+    if (!(valueOf(this.accounts) ?? []).some((account) => !isManagedAccount(account.type))) {
       this.notice.set(null);
       this.failure.set('Crea primero una cuenta: un movimiento programado necesita saber de dónde sale o a dónde llega el dinero.');
       return;
     }
 
-    this.formTarget.set({ categories: this.categories.value() ?? [], date: this.selectedDay() });
+    this.formTarget.set({ categories: valueOf(this.categories) ?? [], date: this.selectedDay() });
     // The balances may have changed since the page loaded: the dialog shows them as they are now.
     this.accounts.reload();
   }

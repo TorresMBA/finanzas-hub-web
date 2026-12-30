@@ -2,7 +2,8 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Account, HoldingDetail, HoldingSummary, InvestmentSummary, InvestmentType } from '../../core/api/api-types';
 import { TODAY } from '../../core/period/period-store';
-import { formatShortDate } from '../../shared/ui/dates';
+import { formatFullDate, formatShortDate } from '../../shared/ui/dates';
+import { formatNumber } from '../../shared/ui/formats';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { ErrorState } from '../../shared/ui/error-state';
 import { IconTile } from '../../shared/ui/icon-tile';
@@ -23,7 +24,6 @@ const FILTERS: readonly { value: Filter; label: string; types: readonly Investme
   { value: 'closed', label: 'Cerradas', types: null },
 ];
 
-const LONG_DATE = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** The colours of the distribution bar, one per type. */
 const TYPE_COLORS: Readonly<Record<InvestmentType, string>> = {
@@ -138,7 +138,7 @@ export class Investments {
 
     const withUnits = hasUnits(holding.type);
     const movements = detail.movements.map((movement) => {
-      const quantity = withUnits && movement.quantity !== null ? `${Number(movement.quantity).toLocaleString('es-PE', { maximumFractionDigits: 8 })} u.` : null;
+      const quantity = withUnits && movement.quantity !== null ? `${formatNumber(movement.quantity, { max: 8 })} u.` : null;
       return {
         id: movement.id,
         date: movement.occurredOn,
@@ -174,7 +174,7 @@ export class Investments {
       {
         label: 'Ganancia no realizada',
         value: formatMoney(gain, currency, { signed: true, hidden: this.amountsHidden() }),
-        note: percent === null ? 'Sin capital invertido' : `${gainSign(percent)}${percent.toLocaleString('es-PE')} % sobre lo invertido`,
+        note: percent === null ? 'Sin capital invertido' : `${gainSign(percent)}${formatNumber(percent)} % sobre lo invertido`,
         tone: tone(gain),
       },
       { label: 'Invertido', value: formatMoney(data.invested, currency, { hidden: this.amountsHidden() }), note: 'Capital que pusiste y sigue dentro', tone: '' },
@@ -204,16 +204,16 @@ export class Investments {
     ];
     if (holding.maturesOn) {
       facts.push(
-        { label: 'Vence', value: LONG_DATE.format(new Date(`${holding.maturesOn}T00:00:00`)).replace('.', '') },
-        { label: 'TEA', value: `${Number(holding.annualRate).toLocaleString('es-PE')} % · ${holding.termDays} días` },
+        { label: 'Vence', value: formatFullDate(holding.maturesOn) },
+        { label: 'TEA', value: `${formatNumber(holding.annualRate ?? 0)} % · ${holding.termDays} días` },
         { label: 'Valor al vencer', value: money(holding.projectedValue) },
       );
     } else {
-      facts.push({ label: 'Peso en el portafolio', value: `${Number(holding.weight).toLocaleString('es-PE')} %` });
+      facts.push({ label: 'Peso en el portafolio', value: `${formatNumber(holding.weight)} %` });
     }
 
     if (holding.quantity !== null) {
-      facts.push({ label: 'Unidades', value: Number(holding.quantity).toLocaleString('es-PE', { maximumFractionDigits: 8 }) });
+      facts.push({ label: 'Unidades', value: formatNumber(holding.quantity, { max: 8 }) });
       // What a broker shows next to the units: what each one cost on average and what it is worth now.
       const quantity = Number(holding.quantity);
       if (quantity > 0) {

@@ -17,6 +17,7 @@ import { newIdempotencyKey } from '../../core/http/api-interceptors';
 import { TODAY } from '../../core/period/period-store';
 import { AccountPicker, accountGroups } from '../../shared/ui/account-picker';
 import { formatShortDate, toIsoDate } from '../../shared/ui/dates';
+import { formatNumber } from '../../shared/ui/formats';
 import { Dialog } from '../../shared/ui/dialog';
 import { Field } from '../../shared/ui/field';
 import { IconTile } from '../../shared/ui/icon-tile';
@@ -110,7 +111,7 @@ function hasDecimals(value: number, places: number): boolean {
 }
 
 function units(value: number | string | null): string {
-  return Number(value ?? 0).toLocaleString('es-PE', { maximumFractionDigits: 8 });
+  return formatNumber(value ?? 0, { max: 8 });
 }
 
 /**
@@ -781,7 +782,7 @@ export class HoldingForm {
         lines.push(
           { label: 'Inviertes', value: money(total) },
           {
-            label: `Interés estimado (${rate.toLocaleString('es-PE')} % TEA)`,
+            label: `Interés estimado (${formatNumber(rate)} % TEA)`,
             value: `+${money(cents(atMaturity - total))}`,
           },
           {

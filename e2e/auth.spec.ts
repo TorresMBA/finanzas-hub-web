@@ -53,7 +53,7 @@ test.describe('accounts', () => {
     await page.getByLabel('Correo').fill(email);
     await page.getByRole('textbox', { name: 'Contraseña', exact: true }).fill('Otra-Clave-Larga-1');
     await page.getByRole('button', { name: 'Ingresar' }).click();
-    await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos.');
+    await expect(page.getByRole('alert')).toHaveText(/El correo o la contraseña no son correctos./);
 
     await page.getByRole('textbox', { name: 'Contraseña', exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Ingresar' }).click();

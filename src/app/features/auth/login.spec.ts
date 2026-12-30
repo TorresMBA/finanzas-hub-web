@@ -103,7 +103,7 @@ describe('Login', () => {
     await fill('brian@example.com', 'Otra-Clave-Larga-1');
     await submit();
 
-    expect(alerts()).toEqual(['El correo o la contraseña no son correctos.']);
+    expect(alerts()).toEqual(['El correo o la contraseña no son correctos. Si fallaste varias veces, espera 15 minutos o restablece tu contraseña.']);
     expect(navigatedTo).toBeNull();
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
   });

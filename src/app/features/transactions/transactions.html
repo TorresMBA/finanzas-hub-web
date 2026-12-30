@@ -88,8 +88,17 @@
 
   <div class="layout">
     <div class="main">
-      @if (state() === 'ready' && (totals().length > 0 || currency() !== '')) {
-        <app-transactions-summary [totals]="totals()" [baseTotals]="baseTotals()" [rates]="rates()" [currency]="currency()" [scope]="scopeLabel()" (pick)="pickCurrency($event)" />
+      @if (state() === 'ready' && (totals().length > 0 || currency() !== '' || hasBalances())) {
+        <app-transactions-summary
+          [totals]="totals()"
+          [baseTotals]="baseTotals()"
+          [balances]="balances()"
+          [isCurrentMonth]="isCurrentMonth()"
+          [rates]="rates()"
+          [currency]="currency()"
+          [scope]="scopeLabel()"
+          (pick)="pickCurrency($event)"
+        />
       }
 
       @if (state() === 'loading') {
@@ -170,7 +179,7 @@
           />
         </aside>
       }
-      @if (netWorth.value(); as summary) {
+      @if (netWorth.hasValue() && netWorth.value(); as summary) {
         @if (summary.baseCurrency && summary.currencies.length > 1) {
           <app-net-worth-card [summary]="summary" />
         }
@@ -196,8 +205,8 @@
 @if (formTarget(); as target) {
   <app-transaction-form
     [target]="target"
-    [accounts]="accounts.value() ?? []"
-    [categories]="categories.value() ?? []"
+    [accounts]="accounts.hasValue() ? accounts.value() : []"
+    [categories]="categories.hasValue() ? categories.value() : []"
     [rates]="rates()"
     (saved)="onSaved($event)"
     (closed)="formTarget.set(null)"

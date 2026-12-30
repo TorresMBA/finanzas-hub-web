@@ -81,7 +81,9 @@ test.describe('transfers, cards and net worth', () => {
     await expect(row).toContainText('BCP → Interbank');
     await expect(row).toContainText('S/ 500.00');
     await expect(row).not.toContainText('−');
-    await expect(summary(page)).toHaveCount(0);
+    // Neither income nor an expense: only the opening balances explain what there is now.
+    await expect(summary(page).locator('.kpis:not(.balances) dd:not(.note)')).toHaveText(['S/ 0.00', 'S/ 0.00', 'S/ 0.00']);
+    await expect(summary(page).locator('.balances dt')).toHaveText(['Saldo al empezar el mes', 'Cuentas abiertas este mes', 'Saldo al terminar el mes']);
 
     await page.getByRole('button', { name: 'Transferencias', exact: true }).click();
     await expect(list.getByRole('button')).toHaveCount(1);
@@ -92,12 +94,26 @@ test.describe('transfers, cards and net worth', () => {
     await expect(netWorth(page).first()).toContainText('S/ 1,200.00');
     await expect(page.getByRole('complementary', { name: 'Detalle de la cuenta' })).toContainText('hacia Interbank');
 
-    // Voiding gives the 500 back to the account they left.
+    // Voiding gives everything back, the fee included.
     await page.goto('/transactions');
     await row.click();
     const detail = page.getByRole('complementary', { name: 'Detalle del movimiento' });
     await expect(detail).toContainText('Desde');
-    await expect(detail.getByRole('button', { name: 'Editar' })).toHaveCount(0);
+
+    // It was 300, and the bank charged 5 apart: editing it moves both balances to what it says now.
+    await detail.getByRole('button', { name: 'Editar' }).click();
+    const edit = page.getByRole('dialog', { name: 'Editar transferencia' });
+    await expect(edit.getByRole('textbox', { name: /^Monto que envías/ })).toHaveValue('500.00');
+    await edit.getByRole('textbox', { name: /^Monto que envías/ }).fill('300');
+    await edit.getByRole('textbox', { name: /^Comisión cobrada/ }).fill('5');
+    await edit.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByRole('status')).toHaveText('«Transferencia» guardado.');
+    await page.goto('/accounts');
+    await expect(page.getByRole('button', { name: /^BCP/ })).toContainText('S/ 695.00');
+    await expect(page.getByRole('button', { name: /^Interbank/ })).toContainText('S/ 500.00');
+
+    await page.goto('/transactions');
+    await row.click();
     await detail.getByRole('button', { name: 'Anular' }).click();
     await detail.getByRole('button', { name: 'Sí, anular' }).click();
     await expect(page.getByRole('status')).toContainText('«Transferencia» anulado');

@@ -9,7 +9,8 @@ import { newIdempotencyKey } from '../../core/http/api-interceptors';
 import { TODAY } from '../../core/period/period-store';
 import { WorkspaceStore, workspaceLabel } from '../../core/workspace/workspace-store';
 import { AccountPicker, accountGroups } from '../../shared/ui/account-picker';
-import { sameDayNextMonth, todayIso } from '../../shared/ui/dates';
+import { formatLongMonth, sameDayNextMonth, todayIso } from '../../shared/ui/dates';
+import { formatNumber } from '../../shared/ui/formats';
 import { Dialog } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Field } from '../../shared/ui/field';
@@ -23,7 +24,7 @@ import { isValidTag, parseTags } from '../../shared/ui/tags';
 import { RateBook, TransactionBody, TransactionsApi } from './transactions-api';
 
 /**
- * What the form is for: a new movement, optionally on a given account, or an income or expense being edited. With
+ * What the form is for: a new movement, optionally on a given account, or one being edited. With
  * `adjustRate` the edit opens on its exchange rate.
  */
 export type TransactionFormTarget =
@@ -69,7 +70,6 @@ const TYPES: readonly { value: FormType; label: string }[] = [
   { value: 'transfer', label: 'Transferencia' },
 ];
 
-const MONTH = new Intl.DateTimeFormat('es-PE', { month: 'long' });
 
 /** An amount greater than zero with the decimals its currency allows; the message says how many. */
 function amountError(text: string, currency: string): { kind: string; message: string } | undefined {
@@ -91,12 +91,12 @@ function costOf(cost: number, over: number, currency: string): FxRow {
     return { label: '', value: 'Sin costo', tone: 'good' };
   }
 
-  const share = over ? ` (${((cost / over) * 100).toLocaleString('es-PE', { maximumFractionDigits: 1 })}%)` : '';
+  const share = over ? ` (${formatNumber((cost / over) * 100, { max: 1 })}%)` : '';
   return { label: '', value: `${formatMoney(-cost, currency)}${share}`, tone: cost > 0 ? 'bad' : 'good' };
 }
 
 /**
- * The dialog that registers an income, an expense or a transfer, or edits one of the first two. The account is chosen
+ * The dialog that registers or edits an income, an expense or a transfer within a book. The account is chosen
  * with its balance in sight; a purchase priced in another currency, the rate a bank applied and what a transfer
  * between currencies cost are written as they happened. It saves by itself and reports what it did.
  */
@@ -104,16 +104,18 @@ function costOf(cost: number, over: number, currency: string): FxRow {
   selector: 'app-transaction-form',
   imports: [AccountPicker, Dialog, Disclosure, Field, FormField, FxBreakdown, Icon, MoneyInput, Switch, TagInput],
   template: `
-    <app-dialog [title]="target().mode === 'post' ? 'Nueva transacción' : 'Editar transacción'" (closed)="closed.emit()">
+    <app-dialog [title]="title()" (closed)="closed.emit()">
       <form class="form-stack" (submit)="$event.preventDefault(); save()" novalidate>
         @if (failure(); as text) {
           <div class="alert" role="alert">{{ text }}</div>
         }
-        <div class="segmented segmented--block" role="group" aria-label="Tipo">
-          @for (type of types(); track type.value) {
-            <button type="button" [attr.aria-pressed]="model().type === type.value" (click)="chooseType(type.value)">{{ type.label }}</button>
-          }
-        </div>
+        @if (types().length > 1) {
+          <div class="segmented segmented--block" role="group" aria-label="Tipo">
+            @for (type of types(); track type.value) {
+              <button type="button" [attr.aria-pressed]="model().type === type.value" (click)="chooseType(type.value)">{{ type.label }}</button>
+            }
+          </div>
+        }
 
         @if (isTransfer()) {
           <p class="form-note">
@@ -138,7 +140,7 @@ function costOf(cost: number, over: number, currency: string): FxRow {
             </app-field>
           </div>
           <span class="arrow" aria-hidden="true"><app-icon name="arrow_downward" [size]="17" /></span>
-          @if (otherBooks().length > 0) {
+          @if (target().mode === 'post' && otherBooks().length > 0) {
             <app-field label="Libro que recibe">
               <select class="input" aria-label="Libro que recibe" [value]="model().toBookId" (change)="chooseBook($any($event.target).value)">
                 <option value="">Este libro</option>
@@ -389,8 +391,19 @@ export class TransactionForm {
   readonly saved = output<string>();
   readonly closed = output<void>();
 
-  /** A transfer cannot be edited, so an income or expense being edited cannot become one either. */
-  protected readonly types = computed(() => (this.target().mode === 'post' ? TYPES : TYPES.filter((type) => type.value !== 'transfer')));
+  /** A transfer has two accounts and no category: being edited it stays one, and an income or expense does not become one. */
+  protected readonly types = computed(() => {
+    const target = this.target();
+    return target.mode === 'post' ? TYPES : TYPES.filter((type) => (type.value === 'transfer') === !!target.transaction.transfer);
+  });
+  protected readonly title = computed(() => {
+    const target = this.target();
+    if (target.mode === 'post') {
+      return 'Nueva transacción';
+    }
+
+    return target.transaction.transfer ? 'Editar transferencia' : 'Editar transacción';
+  });
 
   protected readonly model = linkedSignal<TransactionFormModel>(() => this.initialModel());
   protected readonly isTransfer = computed(() => this.model().type === 'transfer');
@@ -492,11 +505,12 @@ export class TransactionForm {
     return category?.tags ?? [];
   });
 
-  /** The person's own accounts in use, plus the one an edit already has. The fund of a goal only moves from the goal. */
+  /** The person's own accounts in use, plus those an edit already has. The fund of a goal only moves from the goal. */
   private readonly ownAccounts = computed(() => {
     const target = this.target();
-    const current = target.mode === 'edit' ? target.transaction.accountId : undefined;
-    return this.accounts().filter((account) => !isManagedAccount(account.type) && (!account.isArchived || account.id === current));
+    const transaction = target.mode === 'edit' ? target.transaction : null;
+    const current = [transaction?.accountId, transaction?.transfer?.fromAccountId, transaction?.transfer?.toAccountId];
+    return this.accounts().filter((account) => !isManagedAccount(account.type) && (!account.isArchived || current.includes(account.id)));
   });
 
   protected readonly originGroups = computed(() => accountGroups(this.ownAccounts(), this.baseCurrency()));
@@ -629,7 +643,7 @@ export class TransactionForm {
 
     const next = sameDayNextMonth(this.model().date || todayIso(this.today()));
     const [year, month, day] = next.split('-').map(Number);
-    return `Se registrará el día ${day} de cada mes, desde ${MONTH.format(new Date(year, month - 1, 1))}. La detienes en el Calendario.`;
+    return `Se registrará el día ${day} de cada mes, desde ${formatLongMonth(year, month)}. La detienes en el Calendario.`;
   });
 
   constructor() {
@@ -717,19 +731,23 @@ export class TransactionForm {
 
   private async persistTransfer(value: TransactionFormModel): Promise<string> {
     const decimals = currencyDecimals(this.currency());
-    const transfer = await this.api.transfer(
-      {
-        fromAccountId: value.accountId,
-        toAccountId: value.toAccountId,
-        amount: parseAmount(value.amount, decimals) ?? 0,
-        destinationAmount: this.destinationAmountOf(value),
-        occurredOn: value.date,
-        description: value.description.trim() || null,
-        note: value.note.trim() || null,
-        fee: value.fee.trim() === '' ? null : parseAmount(value.fee, decimals),
-      },
-      this.idempotencyKey,
-    );
+    const body = {
+      fromAccountId: value.accountId,
+      toAccountId: value.toAccountId,
+      amount: parseAmount(value.amount, decimals) ?? 0,
+      destinationAmount: this.destinationAmountOf(value),
+      occurredOn: value.date,
+      description: value.description.trim() || null,
+      note: value.note.trim() || null,
+      fee: value.fee.trim() === '' ? null : parseAmount(value.fee, decimals),
+    };
+    const target = this.target();
+    if (target.mode === 'edit') {
+      const edited = await this.api.editTransfer(target.transaction.id, body);
+      return `«${edited.description}» guardado.`;
+    }
+
+    const transfer = await this.api.transfer(body, this.idempotencyKey);
     return `Transferencia de ${formatMoney(transfer.amount, transfer.currency)} registrada.`;
   }
 
@@ -781,26 +799,48 @@ export class TransactionForm {
     const target = this.target();
     const blank = { toBookId: '', toAccountId: '', destinationAmount: '', fee: '', priceCurrency: '', charged: '', fxRate: '' };
     if (target.mode === 'edit') {
-      const transaction = target.transaction;
+      const { transaction } = target;
+      const { transfer } = transaction;
+      const kept = {
+        ...blank,
+        description: transaction.description,
+        date: transaction.occurredOn,
+        note: transaction.note ?? '',
+        categoryId: '',
+        tags: '',
+        pending: false,
+        repeat: false,
+        merchant: '',
+      };
+      if (transfer) {
+        // Told from its origin, whichever side the list was looking at.
+        const leaving = currencyDecimals(transfer.currencyOut);
+        return {
+          ...kept,
+          type: 'transfer',
+          accountId: transfer.fromAccountId,
+          amount: Number(transfer.amountOut).toFixed(leaving),
+          toAccountId: transfer.toAccountId,
+          destinationAmount: transfer.currencyIn === transfer.currencyOut ? '' : Number(transfer.amountIn).toFixed(currencyDecimals(transfer.currencyIn)),
+          fee: transfer.fee ? Number(transfer.fee).toFixed(leaving) : '',
+        };
+      }
+
       const price = transaction.originalPrice;
       const decimals = currencyDecimals(transaction.currency);
       return {
-        ...blank,
+        ...kept,
         type: transaction.kind === 'income' ? 'income' : 'expense',
         // A price in another currency is edited as it was entered: the price, and what was charged apart.
         amount: price ? Number(price.amount).toFixed(currencyDecimals(price.currency)) : Number(transaction.amount).toFixed(decimals),
         priceCurrency: price?.currency ?? '',
         charged: price ? Number(transaction.amount).toFixed(decimals) : '',
         fxRate: transaction.conversion?.isManual ? String(Number(transaction.conversion.rate)) : '',
-        description: transaction.description,
         categoryId: transaction.category?.id ?? '',
         accountId: transaction.accountId,
-        date: transaction.occurredOn,
         tags: transaction.tags.join(', '),
         pending: transaction.status === 'pending',
-        repeat: false,
         merchant: transaction.merchant ?? '',
-        note: transaction.note ?? '',
       };
     }
 

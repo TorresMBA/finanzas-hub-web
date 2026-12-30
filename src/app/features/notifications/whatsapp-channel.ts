@@ -2,6 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { WhatsAppChannel as Channel, WhatsAppDelivery } from '../../core/api/api-types';
 import { errorMessage } from '../../core/errors/error-messages';
+import { formatShortDate, formatTime, toIsoDate } from '../../shared/ui/dates';
 import { Field } from '../../shared/ui/field';
 import { Icon } from '../../shared/ui/icon';
 import { NotificationsApi } from './notifications-api';
@@ -28,7 +29,11 @@ const STATUS_TONES: Readonly<Record<WhatsAppDelivery['status'], 'ok' | 'wait' | 
   failed: 'bad',
 };
 
-const WHEN = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** "12 oct, 08:05 p. m." */
+function whenOf(instant: string): string {
+  const date = new Date(instant);
+  return `${formatShortDate(toIsoDate(date))}, ${formatTime(date)}`;
+}
 
 /**
  * The WhatsApp number of the person: proving it with a code, and forgetting it. Until the code is typed back
@@ -62,7 +67,7 @@ export class WhatsAppChannel {
       what: delivery.title ?? KIND_LABELS[delivery.kind],
       status: STATUS_LABELS[delivery.status],
       tone: STATUS_TONES[delivery.status],
-      when: WHEN.format(new Date(delivery.sentAt ?? delivery.createdAt)).replace('.', ''),
+      when: whenOf(delivery.sentAt ?? delivery.createdAt),
       error: delivery.lastError,
     })),
   );
