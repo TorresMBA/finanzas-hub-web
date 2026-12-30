@@ -2822,6 +2822,16 @@ export interface components {
             includeInNetWorth?: boolean;
             creditCard?: null | components["schemas"]["CreditCardRequest"];
         };
+        OpenedAccountResponse: {
+            /** Format: uuid */
+            accountId: string;
+            name: string;
+            currency: string;
+            /** Format: double */
+            amount: number | string;
+            /** Format: double */
+            convertedAmount: null | number | string;
+        };
         OpenHoldingRequest: {
             type: null | components["schemas"]["InvestmentType"];
             name: string;
@@ -2863,6 +2873,19 @@ export interface components {
             /** Format: date */
             occurredOn: null | string;
             note?: null | string;
+        };
+        PeriodBalancesResponse: {
+            currency: string;
+            /** Format: double */
+            start: number | string;
+            /** Format: double */
+            opened: number | string;
+            /** Format: double */
+            other: number | string;
+            /** Format: double */
+            end: number | string;
+            openedAccounts: components["schemas"]["OpenedAccountResponse"][];
+            missingRates: string[];
         };
         PostBookTransferRequest: {
             /** Format: uuid */
@@ -3349,6 +3372,7 @@ export interface components {
             nextCursor: null | string;
             totals: components["schemas"]["CurrencyTotalsResponse"][];
             baseTotals: null | components["schemas"]["BaseTotalsResponse"];
+            balances: null | components["schemas"]["PeriodBalancesResponse"];
         };
         TransactionResponse: {
             /** Format: uuid */

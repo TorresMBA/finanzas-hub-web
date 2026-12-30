@@ -2,9 +2,9 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Account, AccountSummary, BaseTotals, Category, CurrencyTotals, ExchangeRate, Transaction, TransactionPage } from '../../core/api/api-types';
+import { Account, AccountSummary, BaseTotals, Category, CurrencyTotals, ExchangeRate, PeriodBalances, Transaction, TransactionPage } from '../../core/api/api-types';
 import { apiErrorInterceptor, idempotencyKeyInterceptor } from '../../core/http/api-interceptors';
-import { TODAY } from '../../core/period/period-store';
+import { PeriodStore, TODAY } from '../../core/period/period-store';
 import { TEST_USER, TEST_WORKSPACE, provideSession } from '../../core/testing/signed-in';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { Transactions } from './transactions';
@@ -85,11 +85,12 @@ const NET_WORTH: AccountSummary = {
     { currency: 'USD', assets: 100, debts: 0, net: 100, rate: 3.75, rateDate: '2026-10-01' },
   ],
 };
-const page = (items: Transaction[], totals: CurrencyTotals[] = [], nextCursor: string | null = null, baseTotals: BaseTotals | null = null): TransactionPage => ({
+const page = (items: Transaction[], totals: CurrencyTotals[] = [], nextCursor: string | null = null, baseTotals: BaseTotals | null = null, balances: PeriodBalances | null = null): TransactionPage => ({
   items,
   totals,
   nextCursor,
   baseTotals,
+  balances,
 });
 
 describe('Transactions', () => {
@@ -243,6 +244,33 @@ describe('Transactions', () => {
     expect(texts('.kpis dd:not(.note)')).toEqual(['US$ 0.00', 'US$ 12.99', '−US$ 12.99']);
     expect(texts('.kpis .note')).toEqual(['≈ S/ 0.00 hoy', '≈ S/ 48.71 hoy', '≈ −S/ 48.71 hoy']);
     expect(element.querySelector('[aria-label="Moneda"] [aria-pressed="true"]')?.textContent).toBe('US$ USD');
+  });
+
+  it('explains the balance of a month with a new account, whose opening balance is not income', async () => {
+    const balances: PeriodBalances = {
+      currency: 'PEN', start: 0, opened: 1375, other: 0, end: 1321, missingRates: [],
+      openedAccounts: [
+        { accountId: 'a-bcp', name: 'BCP', currency: 'PEN', amount: 1000, convertedAmount: 1000 },
+        { accountId: 'a-usd', name: 'BCP Dólares', currency: 'USD', amount: 100, convertedAmount: 375 },
+      ],
+    };
+    lists();
+    listRequest().flush(page([WONG, OPENING], [{ ...TOTALS[0], income: 0, net: -54, count: 1 }], null, { ...IN_BASE, income: 0, expense: 54, net: -54 }, balances));
+    await fixture.whenStable();
+
+    expect(texts('.kpis:not(.balances) dd:not(.note)')).toEqual(['S/ 0.00', 'S/ 54.00', '−S/ 54.00']);
+    expect(texts('.balances dt')).toEqual(['Saldo al empezar el mes', 'Cuentas abiertas este mes', 'Saldo actual']);
+    expect(texts('.balances dd:not(.note)')).toEqual(['S/ 0.00', 'S/ 1,375.00', 'S/ 1,321.00']);
+    expect(texts('app-transactions-summary details li')).toEqual(['BCPS/ 1,000.00', 'BCP DólaresUS$ 100.00≈ S/ 375.00']);
+    expect(element.querySelector('app-transactions-summary .hint')).toBeNull();
+
+    // A past month says it is over, and what else moved the balance is told rather than left out.
+    TestBed.inject(PeriodStore).previous();
+    await settle();
+    listRequest().flush(page([WONG], [TOTALS[0]], null, IN_BASE, { ...balances, opened: 0, openedAccounts: [], other: -20 }));
+    await settle();
+    expect(texts('.balances dt')).toEqual(['Saldo al empezar el mes', 'Saldo al terminar el mes']);
+    expect(element.querySelector('app-transactions-summary .hint')?.textContent).toContain('Además, −S/ 20.00');
   });
 
   it('says what it could not convert, and shows a single base currency in its own amounts', async () => {

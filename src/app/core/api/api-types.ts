@@ -34,6 +34,7 @@ export type OperationKind = Schemas['OperationKind'];
 export type OperationStatus = Schemas['OperationStatus'];
 export type CurrencyTotals = Schemas['CurrencyTotalsResponse'];
 export type BaseTotals = Schemas['BaseTotalsResponse'];
+export type PeriodBalances = Schemas['PeriodBalancesResponse'];
 export type Transfer = Schemas['TransferResponse'];
 export type CreditCard = Schemas['CreditCardResponse'];
 export type UpdateAccountRequest = Schemas['UpdateAccountRequest'];

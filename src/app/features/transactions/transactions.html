@@ -88,8 +88,17 @@
 
   <div class="layout">
     <div class="main">
-      @if (state() === 'ready' && (totals().length > 0 || currency() !== '')) {
-        <app-transactions-summary [totals]="totals()" [baseTotals]="baseTotals()" [rates]="rates()" [currency]="currency()" [scope]="scopeLabel()" (pick)="pickCurrency($event)" />
+      @if (state() === 'ready' && (totals().length > 0 || currency() !== '' || balances()?.openedAccounts?.length)) {
+        <app-transactions-summary
+          [totals]="totals()"
+          [baseTotals]="baseTotals()"
+          [balances]="balances()"
+          [isCurrentMonth]="isCurrentMonth()"
+          [rates]="rates()"
+          [currency]="currency()"
+          [scope]="scopeLabel()"
+          (pick)="pickCurrency($event)"
+        />
       }
 
       @if (state() === 'loading') {

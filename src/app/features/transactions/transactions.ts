@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Account, AccountSummary, BaseTotals, Category, Conversion, CurrencyTotals, ExchangeRate, Transaction } from '../../core/api/api-types';
+import { Account, AccountSummary, BaseTotals, Category, Conversion, CurrencyTotals, ExchangeRate, PeriodBalances, Transaction } from '../../core/api/api-types';
 import { isManagedAccount } from '../../core/api/managed-accounts';
 import { errorMessage } from '../../core/errors/error-messages';
 import { onMovementSaved } from '../../core/movements/movements-feed';
@@ -92,6 +92,7 @@ export class Transactions {
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly lookOf = lookOf;
   protected readonly periodLabel = this.period.label;
+  protected readonly isCurrentMonth = this.period.isCurrent;
 
   protected readonly accounts = httpResource<Account[]>(() => this.api.accountsUrl());
   protected readonly categories = httpResource<Category[]>(() => this.api.categoriesUrl());
@@ -163,6 +164,8 @@ export class Transactions {
   protected readonly items = signal<readonly Transaction[]>([]);
   protected readonly totals = signal<readonly CurrencyTotals[]>([]);
   protected readonly baseTotals = signal<BaseTotals | null>(null);
+  /** What the person had at both ends of the month; null while a filter leaves movements out. */
+  protected readonly balances = signal<PeriodBalances | null>(null);
   protected readonly nextCursor = signal<string | null>(null);
   protected readonly state = signal<'loading' | 'error' | 'ready'>('loading');
   protected readonly loadingMore = signal(false);
@@ -403,6 +406,7 @@ export class Transactions {
       this.items.set(cursor ? [...this.items(), ...page.items] : page.items);
       this.totals.set(page.totals);
       this.baseTotals.set(page.baseTotals);
+      this.balances.set(page.balances);
       this.nextCursor.set(page.nextCursor);
       this.state.set('ready');
     } catch (error) {
