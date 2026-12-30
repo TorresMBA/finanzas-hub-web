@@ -2,8 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { Router, RouterLink } from '@angular/router';
 import { SessionStore } from '../../core/auth/session-store';
 import { NotificationCenter } from '../../core/notifications/notification-center';
+import { errorMessage } from '../../core/errors/error-messages';
 import { PeriodStore } from '../../core/period/period-store';
 import { PrivacyStore } from '../../core/privacy/privacy-store';
+import { AppStatus } from '../../core/status/app-status';
 import { ThemeStore } from '../../core/theme/theme-store';
 import { WorkspaceStore, workspaceLabel } from '../../core/workspace/workspace-store';
 import { BrandMark } from '../../shared/ui/brand-mark';
@@ -23,6 +25,7 @@ import { Search } from '../search/search';
 })
 export class Topbar {
   private readonly router = inject(Router);
+  private readonly status = inject(AppStatus);
   protected readonly period = inject(PeriodStore);
   protected readonly center = inject(NotificationCenter);
   protected readonly label = workspaceLabel;
@@ -58,7 +61,14 @@ export class Topbar {
   }
 
   protected async signOut(): Promise<void> {
-    await this.session.logout();
+    try {
+      await this.session.logout();
+    } catch (error) {
+      // Still signed in, with everything on screen: on a shared computer that has to be said.
+      this.status.failure.set(`No se cerró tu sesión. ${errorMessage(error)}`);
+      return;
+    }
+
     this.workspaces.clear();
     await this.router.navigateByUrl('/login');
   }

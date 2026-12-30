@@ -130,3 +130,7 @@ li {
     min-width: 200px;
   }
 }
+
+.feedback:empty {
+  display: none;
+}

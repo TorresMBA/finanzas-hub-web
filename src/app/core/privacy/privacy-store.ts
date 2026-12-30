@@ -18,6 +18,10 @@ export class PrivacyStore {
     effect(() => this.storage?.setItem(STORAGE_KEY, String(this.hidden())));
   }
 
+  set(hidden: boolean): void {
+    this.hidden.set(hidden);
+  }
+
   toggle(): void {
     this.hidden.update((hidden) => !hidden);
   }

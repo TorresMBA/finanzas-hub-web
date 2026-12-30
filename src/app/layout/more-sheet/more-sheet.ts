@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NotificationCenter } from '../../core/notifications/notification-center';
+import { ThemeStore } from '../../core/theme/theme-store';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { Dialog } from '../../shared/ui/dialog';
 import { Icon } from '../../shared/ui/icon';
@@ -32,6 +33,10 @@ import { MOBILE_MORE, withoutCollaboration } from '../navigation';
             <span>{{ item.label }}</span>
           </a>
         }
+        <button type="button" (click)="theme.toggle()">
+          <app-icon [name]="theme.isDark() ? 'light_mode' : 'dark_mode'" [size]="24" />
+          <span>{{ theme.isDark() ? 'Tema claro' : 'Tema oscuro' }}</span>
+        </button>
       </nav>
     </app-dialog>
   `,
@@ -41,7 +46,8 @@ import { MOBILE_MORE, withoutCollaboration } from '../navigation';
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
-    a {
+    a,
+    button {
       position: relative;
       min-height: 76px;
       display: flex;
@@ -89,6 +95,7 @@ import { MOBILE_MORE, withoutCollaboration } from '../navigation';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MoreSheet {
+  protected readonly theme = inject(ThemeStore);
   readonly closed = output<void>();
 
   private readonly workspaces = inject(WorkspaceStore);

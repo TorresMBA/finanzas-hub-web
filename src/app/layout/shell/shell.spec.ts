@@ -50,6 +50,8 @@ describe('Shell', () => {
     await fixture.whenStable();
 
     expect(text('app-more-sheet nav a span')).toEqual(MOBILE_MORE.map((item) => item.label));
+    // The theme has no room in the top bar of a phone.
+    expect(text('app-more-sheet nav button span')).toEqual(['Tema claro']);
 
     element.querySelector<HTMLButtonElement>('app-more-sheet button[aria-label="Cerrar"]')!.click();
     await fixture.whenStable();

@@ -1,3 +1,4 @@
+import { valueOf } from '../../core/api/value-of';
 import { DOCUMENT } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
@@ -100,7 +101,7 @@ export class Transactions {
   protected readonly netWorth = httpResource<AccountSummary>(() => this.api.summaryUrl());
 
   /** The person's rates today, for what an amount is worth now. Empty while they load or when there are none. */
-  protected readonly rates = computed(() => new RateBook(this.workspaces.current()?.baseCurrency ?? null, this.exchangeRates.value() ?? []));
+  protected readonly rates = computed(() => new RateBook(this.workspaces.current()?.baseCurrency ?? null, valueOf(this.exchangeRates) ?? []));
 
   /** "1 US$ = S/ 3.740" for each rate, and the day of the latest, for the header. */
   protected readonly rateChips = computed(() => {
@@ -126,7 +127,7 @@ export class Transactions {
   /** The currencies of the person's accounts, the base one first. Only worth filtering by with more than one. */
   protected readonly currencyTabs = computed(() => {
     const base = this.workspaces.current()?.baseCurrency;
-    const codes = baseFirst((this.accounts.value() ?? []).map((account) => account.currency), base);
+    const codes = baseFirst((valueOf(this.accounts) ?? []).map((account) => account.currency), base);
     return codes.length > 1 ? codes.map((code) => ({ code, label: `${currencySymbol(code)} ${code}` })) : [];
   });
 
@@ -137,13 +138,13 @@ export class Transactions {
 
   /** The person's own accounts first; the funds of goals and the capital of investments apart, since other sections move them. */
   protected readonly accountOptions = computed(() => {
-    const all = this.accounts.value() ?? [];
+    const all = valueOf(this.accounts) ?? [];
     return { own: all.filter((account) => !isManagedAccount(account.type)), managed: all.filter((account) => isManagedAccount(account.type)) };
   });
 
   /** The categories with their subcategories right below, for the filter. */
   protected readonly categoryOptions = computed(() =>
-    (this.categories.value() ?? []).flatMap((parent) => [
+    (valueOf(this.categories) ?? []).flatMap((parent) => [
       { id: parent.id, label: parent.name },
       ...parent.subcategories.map((child) => ({ id: child.id, label: `${parent.name} › ${child.name}` })),
     ]),
@@ -166,6 +167,11 @@ export class Transactions {
   protected readonly baseTotals = signal<BaseTotals | null>(null);
   /** What the person had at both ends of the month; null while a filter leaves movements out. */
   protected readonly balances = signal<PeriodBalances | null>(null);
+  /** A month without movements still says what the accounts hold. */
+  protected readonly hasBalances = computed(() => {
+    const balances = this.balances();
+    return balances !== null && (Number(balances.start) !== 0 || Number(balances.end) !== 0 || balances.openedAccounts.length > 0);
+  });
   protected readonly nextCursor = signal<string | null>(null);
   protected readonly state = signal<'loading' | 'error' | 'ready'>('loading');
   protected readonly loadingMore = signal(false);

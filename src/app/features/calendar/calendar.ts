@@ -1,3 +1,4 @@
+import { valueOf } from '../../core/api/value-of';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { onMovementSaved } from '../../core/movements/movements-feed';
@@ -83,10 +84,10 @@ export class Calendar {
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  protected readonly currency = computed(() => this.calendar.value()?.baseCurrency ?? '');
-  protected readonly today = computed(() => this.calendar.value()?.today ?? '');
+  protected readonly currency = computed(() => valueOf(this.calendar)?.baseCurrency ?? '');
+  protected readonly today = computed(() => valueOf(this.calendar)?.today ?? '');
 
-  private readonly items = computed(() => (this.calendar.value()?.items ?? []).filter((item) => matches(item, this.filter())));
+  private readonly items = computed(() => (valueOf(this.calendar)?.items ?? []).filter((item) => matches(item, this.filter())));
   private readonly byDay = computed(() => {
     const days = new Map<string, CalendarItem[]>();
     for (const item of this.items()) {
@@ -142,11 +143,11 @@ export class Calendar {
 
   /** What is still to be paid or received from today on, the soonest first. */
   protected readonly upcoming = computed(() =>
-    (this.calendar.value()?.items ?? []).filter((item) => item.status !== 'confirmed' && item.date >= this.today()).slice(0, 6),
+    (valueOf(this.calendar)?.items ?? []).filter((item) => item.status !== 'confirmed' && item.date >= this.today()).slice(0, 6),
   );
 
   protected readonly stats = computed(() => {
-    const data = this.calendar.value();
+    const data = valueOf(this.calendar);
     const currency = data?.baseCurrency;
     if (!data || !currency) {
       return [];
@@ -165,7 +166,7 @@ export class Calendar {
   });
 
   /** The rules that still mean something: the ended ones are history. */
-  protected readonly liveRules = computed(() => (this.rules.value() ?? []).filter((rule) => rule.status !== 'ended'));
+  protected readonly liveRules = computed(() => (valueOf(this.rules) ?? []).filter((rule) => rule.status !== 'ended'));
 
   /** A day of the cycle of a card: a date to keep in mind, neither registered nor to be confirmed. */
   protected readonly isCardDate = (item: CalendarItem) => item.kind === 'cardDue' || item.kind === 'cardClosing';
@@ -175,13 +176,13 @@ export class Calendar {
   }
 
   protected openForm(): void {
-    if (!(this.accounts.value() ?? []).some((account) => !isManagedAccount(account.type))) {
+    if (!(valueOf(this.accounts) ?? []).some((account) => !isManagedAccount(account.type))) {
       this.notice.set(null);
       this.failure.set('Crea primero una cuenta: un movimiento programado necesita saber de dónde sale o a dónde llega el dinero.');
       return;
     }
 
-    this.formTarget.set({ categories: this.categories.value() ?? [], date: this.selectedDay() });
+    this.formTarget.set({ categories: valueOf(this.categories) ?? [], date: this.selectedDay() });
     // The balances may have changed since the page loaded: the dialog shows them as they are now.
     this.accounts.reload();
   }

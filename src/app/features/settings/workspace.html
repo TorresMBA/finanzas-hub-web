@@ -1,9 +1,11 @@
-@if (failure(); as text) {
-  <div class="alert" role="alert">{{ text }}</div>
-}
-@if (notice(); as text) {
-  <div class="alert alert--ok" role="status">{{ text }}</div>
-}
+<div #feedback class="feedback">
+  @if (failure(); as text) {
+    <div class="alert" role="alert">{{ text }}</div>
+  }
+  @if (notice(); as text) {
+    <div class="alert alert--ok" role="status">{{ text }}</div>
+  }
+</div>
 
 <section class="card panel" aria-labelledby="mine-heading">
   <h2 id="mine-heading">Tus espacios</h2>

@@ -1,3 +1,4 @@
+import { valueOf } from '../../core/api/value-of';
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Category, CategoryKind, CategoryTotals, Subcategory, Tag } from '../../core/api/api-types';
@@ -61,7 +62,7 @@ export class Categories {
     return this.api.totalsUrl(monthRange(year, month));
   });
   private readonly totals = httpResource<CategoryTotals>(() => this.totalsUrl());
-  private readonly movedById = computed(() => new Map((this.totals.value()?.categories ?? []).map((total) => [total.categoryId, total])));
+  private readonly movedById = computed(() => new Map((valueOf(this.totals)?.categories ?? []).map((total) => [total.categoryId, total])));
 
   protected readonly query = signal('');
   protected readonly kindTab = signal<KindTab>('all');
@@ -83,9 +84,9 @@ export class Categories {
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  protected readonly all = computed(() => this.categories.value() ?? []);
+  protected readonly all = computed(() => valueOf(this.categories) ?? []);
   protected readonly active = computed(() => this.all().filter((category) => !category.isArchived));
-  protected readonly tagCloud = computed(() => this.tags.value() ?? []);
+  protected readonly tagCloud = computed(() => valueOf(this.tags) ?? []);
 
   protected readonly archivedCount = computed(
     () =>
@@ -146,7 +147,7 @@ export class Categories {
 
   /** What these categories moved in the month, in the base currency; null when nothing did. */
   protected moved(categoryIds: readonly string[]): string | null {
-    const currency = this.totals.value()?.baseCurrency;
+    const currency = valueOf(this.totals)?.baseCurrency;
     const totals = categoryIds.map((id) => this.movedById().get(id)).filter((total) => total !== undefined);
     return currency && totals.length > 0 ? formatMoney(sumAmounts(totals.map((total) => total.amount)), currency) : null;
   }
