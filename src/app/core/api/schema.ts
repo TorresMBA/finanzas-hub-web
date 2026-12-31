@@ -3179,7 +3179,7 @@ export interface components {
             excluded?: null | boolean;
         };
         /** @enum {unknown} */
-        RuleFrequency: "once" | "monthly" | "yearly";
+        RuleFrequency: "once" | "weekly" | "semiMonthly" | "monthly" | "yearly";
         /** @enum {unknown} */
         RuleStatus: "active" | "paused" | "ended";
         /** @enum {unknown} */

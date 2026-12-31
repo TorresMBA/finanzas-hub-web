@@ -51,4 +51,17 @@ test('a monthly payment is scheduled, shows on its day and in the months to come
   await rules.getByRole('button', { name: 'Pausar' }).click();
   await expect(page.getByRole('status')).toHaveText('«Alquiler» en pausa.');
   await expect(page.locator('.pill', { hasText: 'Alquiler' })).toHaveCount(0);
+
+  // A salary paid twice a month falls on the 15th and on the last day.
+  await page.getByRole('button', { name: 'Programar movimiento' }).click();
+  await form.getByRole('button', { name: 'Ingreso' }).click();
+  await form.getByLabel('Descripción').fill('Sueldo');
+  await form.getByLabel(/^Monto/).fill('2000');
+  await form.getByLabel('Categoría').selectOption({ index: 1 });
+  await form.getByLabel('Se repite').selectOption({ label: 'Cada quincena' });
+  await expect(form.getByText('Cae el 15 y el último día de cada mes')).toBeVisible();
+  await form.getByRole('button', { name: 'Programar' }).click();
+  await expect(page.getByRole('status')).toHaveText('«Sueldo» programado: cada quincena.');
+  await page.getByRole('button', { name: 'Mes siguiente' }).click();
+  await expect(page.locator('.pill.is-planned', { hasText: 'Sueldo' })).toHaveCount(2);
 });

@@ -19,7 +19,7 @@ export interface ScheduleFormTarget {
 const REQUIRED = { kind: 'required', message: 'Este dato es necesario.' };
 
 /**
- * Schedules an income or an expense for a day: once, every month or every year. It becomes a movement on its
+ * Schedules an income or an expense for a day: once or every so often. It becomes a movement on its
  * date, by itself or when the person confirms it. It also changes a rule: what it registered stays as it was.
  */
 @Component({
@@ -77,6 +77,9 @@ const REQUIRED = { kind: 'required', message: 'Este dato es necesario.' };
             </select>
           </app-field>
         </div>
+        @if (model().frequency === 'semiMonthly') {
+          <p class="form-note">Cae el 15 y el último día de cada mes, desde la fecha que elijas.</p>
+        }
         <label class="form-check">
           <input type="checkbox" [formField]="scheduleForm.automatic" />
           <span>Registrarlo solo en su fecha. Sin marcar, espera a que lo confirmes, por si el monto cambia.</span>
@@ -102,7 +105,7 @@ export class ScheduleForm {
   readonly closed = output<void>();
 
   protected readonly reminders = REMINDER_OPTIONS;
-  protected readonly frequencies = (['once', 'monthly', 'yearly'] as const).map((value) => ({ value, label: FREQUENCY_LABELS[value] }));
+  protected readonly frequencies = (['once', 'weekly', 'semiMonthly', 'monthly', 'yearly'] as const).map((value) => ({ value, label: FREQUENCY_LABELS[value] }));
 
   protected readonly rule = computed(() => this.target().rule ?? null);
 
@@ -114,7 +117,7 @@ export class ScheduleForm {
     // Not tracked: balances arriving while the dialog is open must not clear what was typed.
     accountId: untracked(() => (this.usable().length === 1 ? this.usable()[0].id : '')),
     categoryId: '',
-    frequency: 'monthly' as 'once' | 'monthly' | 'yearly',
+    frequency: 'monthly' as RecurringRule['frequency'],
     reminder: '1',
     automatic: true,
   }));

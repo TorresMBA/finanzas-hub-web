@@ -4,7 +4,13 @@ import { firstValueFrom } from 'rxjs';
 import { CalendarItem, CreateRecurringRuleRequest, EditRecurringRuleRequest, RecurringRule } from '../../core/api/api-types';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 
-export const FREQUENCY_LABELS: Readonly<Record<RecurringRule['frequency'], string>> = { once: 'Una vez', monthly: 'Cada mes', yearly: 'Cada año' };
+export const FREQUENCY_LABELS: Readonly<Record<RecurringRule['frequency'], string>> = {
+  once: 'Una vez',
+  weekly: 'Cada semana',
+  semiMonthly: 'Cada quincena',
+  monthly: 'Cada mes',
+  yearly: 'Cada año',
+};
 
 export const RULE_STATUS_LABELS: Readonly<Record<RecurringRule['status'], string>> = { active: 'Activa', paused: 'En pausa', ended: 'Terminada' };
 
