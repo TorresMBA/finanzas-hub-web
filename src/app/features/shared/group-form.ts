@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { FormField, form, submit, validate } from '@angular/forms/signals';
 import { errorMessage } from '../../core/errors/error-messages';
+import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { Dialog } from '../../shared/ui/dialog';
 import { Field } from '../../shared/ui/field';
 import { Icon } from '../../shared/ui/icon';
@@ -43,7 +44,10 @@ export interface GroupFormTarget {
               <span>{{ member.displayName }}</span>
             </label>
           } @empty {
-            <p class="form-note">Todavía no hay nadie más en este espacio. Invita a alguien desde Configuración → Espacio.</p>
+            <p class="form-note">Todavía no hay nadie más en tu círculo. Puedes crear el grupo y sumar a cada quien cuando se una.</p>
+          }
+          @if (canInvite()) {
+            <button class="link invite" type="button" aria-haspopup="dialog" (click)="invite.emit()">Invitar a alguien</button>
           }
         </fieldset>
         <p class="form-note">Los gastos del grupo se llevan en {{ target().currency }}. Solo quienes están en el grupo lo ven.</p>
@@ -69,6 +73,9 @@ export interface GroupFormTarget {
       font-size: 13px;
       font-weight: 700;
       color: var(--tx2);
+    }
+    .invite {
+      align-self: flex-start;
     }
     .icons {
       display: flex;
@@ -101,6 +108,10 @@ export class GroupForm {
   /** Emits the id of the new group and the message to show. */
   readonly saved = output<{ groupId: string; message: string }>();
   readonly closed = output<void>();
+  /** The person wants to bring someone into the circle first. */
+  readonly invite = output<void>();
+
+  protected readonly canInvite = inject(WorkspaceStore).canAdminister;
 
   protected readonly icons = GROUP_ICONS;
   protected readonly icon = signal(GROUP_ICONS[0].value);

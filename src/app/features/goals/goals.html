@@ -1,6 +1,9 @@
 <app-page-header eyebrow="Planificación" title="Metas" subtitle="Ahorra con propósito, a solas o con otros miembros. Una meta compartida solo la ven quienes participan.">
   <!-- Not before the list arrived: it brings the members to choose from and the currency of the workspace. -->
-  <button class="button button--primary" type="button" [disabled]="!goals.hasValue()" (click)="openCreate()"><app-icon name="add" [size]="18" />Nueva meta</button>
+  <div class="header-actions">
+    <button class="button" type="button" aria-haspopup="dialog" (click)="circle.open()"><app-icon name="group" [size]="18" />Tu círculo</button>
+    <button class="button button--primary" type="button" [disabled]="!goals.hasValue()" (click)="openCreate()"><app-icon name="add" [size]="18" />Nueva meta</button>
+  </div>
 </app-page-header>
 
 @if (failure(); as text) {
@@ -19,7 +22,7 @@
 } @else if (goals.error()) {
   <app-error-state title="No se pudieron cargar tus metas" (retry)="reload()" />
 } @else if (all().length === 0) {
-  <app-empty-state icon="flag" title="Todavía no tienes metas" message="Crea una con su objetivo y su fecha, y aporta desde tus cuentas. Puedes invitar a otros miembros a ahorrar contigo.">
+  <app-empty-state icon="flag" title="Todavía no tienes metas" message="Crea una con su objetivo y su fecha, y aporta desde tus cuentas. Para ahorrar con alguien, invítalo antes a tu círculo.">
     <button class="button button--primary button--small" type="button" (click)="openCreate()">Crear una meta</button>
   </app-empty-state>
 } @else {
@@ -124,8 +127,10 @@
                 <button type="button" class="button button--small" [disabled]="busy()" (click)="inviting.set(false)">Cancelar</button>
               </div>
             } @else {
-              <button type="button" class="link" (click)="inviting.set(true)">Sumar a alguien del espacio</button>
+              <button type="button" class="link" (click)="inviting.set(true)">Sumar a alguien de tu círculo</button>
             }
+          } @else if (goal.isOwner && goal.status === 'active' && canInvite()) {
+            <button type="button" class="link" aria-haspopup="dialog" (click)="circle.open()">Invitar a alguien a tu círculo</button>
           }
         </section>
 
@@ -199,7 +204,7 @@
 }
 
 @if (formTarget(); as target) {
-  <app-goal-form [target]="target" (saved)="onSaved($event)" (closed)="formTarget.set(null)" />
+  <app-goal-form [target]="target" (saved)="onSaved($event)" (closed)="formTarget.set(null)" (invite)="circle.open()" />
 }
 @if (moneyTarget(); as target) {
   <app-goal-money-form [target]="target" [accounts]="accounts.value() ?? []" (saved)="onSaved($event)" (closed)="moneyTarget.set(null)" />

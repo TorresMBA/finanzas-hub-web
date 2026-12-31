@@ -1,5 +1,6 @@
 import { Route, Routes } from '@angular/router';
 import { appGuard, collaborationGuard, onboardingGuard } from './core/auth/guards';
+import { CIRCLE_PATH } from './core/circle/circle-access';
 import { QUICK_OUTLET, QUICK_TRANSACTION_PATH } from './core/movements/movements-feed';
 import { AUTH_ROUTES } from './features/auth/auth.routes';
 import { NAV_ITEMS } from './layout/navigation';
@@ -46,6 +47,14 @@ export const QUICK_TRANSACTION_ROUTE: Route = {
   loadComponent: () => import('./features/transactions/quick-transaction').then((m) => m.QuickTransaction),
 };
 
+/** The people of the open workspace, over the page that asked for them. */
+const CIRCLE_ROUTE: Route = {
+  path: CIRCLE_PATH,
+  outlet: QUICK_OUTLET,
+  canActivate: [collaborationGuard],
+  loadComponent: () => import('./features/circle/circle').then((m) => m.Circle),
+};
+
 export const routes: Routes = [
   ...AUTH_ROUTES,
   {
@@ -61,6 +70,7 @@ export const routes: Routes = [
     children: [
       ...sections,
       QUICK_TRANSACTION_ROUTE,
+      CIRCLE_ROUTE,
       // Inside the frame, so a person who mistyped an address still has the navigation.
       {
         path: '**',

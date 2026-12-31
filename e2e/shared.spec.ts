@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test';
-import { GREETING, pickAccount, signUp } from './support';
+import { GREETING, inviteFromCircle, pickAccount, signUp } from './support';
 
 async function openGroup(page: Page, name: string): Promise<void> {
   await page.getByRole('navigation', { name: 'Grupos' }).getByRole('button', { name: new RegExp(name) }).click();
@@ -23,10 +23,9 @@ test('a dinner of 300 split between two: Juan pays his half from his account and
   await openAccount(juan, 'Interbank', '1000');
 
   // Juan joins Brian's workspace with the link Brian gives him.
-  await page.goto('/settings/workspace');
-  await page.getByLabel('Correo').fill(juanEmail);
-  await page.getByRole('button', { name: 'Enviar invitación' }).click();
-  await juan.goto(await page.getByLabel('Enlace para aceptar la invitación').inputValue());
+  await page.goto('/shared');
+  await page.getByRole('button', { name: 'Tu círculo' }).click();
+  await juan.goto(await inviteFromCircle(page, juanEmail));
   await juan.getByRole('button', { name: 'Unirme a Personal' }).click();
   await expect(juan.getByRole('heading', { level: 1, name: GREETING })).toBeVisible();
 

@@ -1,0 +1,141 @@
+<app-dialog title="Tu círculo" (closed)="circle.close()">
+  <div class="circle">
+    <p class="form-note">
+      Las personas de «{{ name() }}» pueden compartir metas y gastos. Tú eliges a quién sumas a cada meta o grupo, y nadie ve las cuentas ni los
+      movimientos de otra persona.
+    </p>
+    <div #feedback>
+      @if (failure(); as text) {
+        <div class="alert" role="alert">{{ text }}</div>
+      }
+      @if (notice(); as text) {
+        <div class="alert alert--ok" role="status">{{ text }}</div>
+      }
+    </div>
+
+    @if (workspaces.canAdminister()) {
+      <section aria-labelledby="circle-invite">
+        <h3 id="circle-invite">Invitar</h3>
+        <form class="form-stack" (submit)="$event.preventDefault(); invite()" novalidate>
+          <app-field label="Correo" [state]="inviteForm.email()">
+            <input class="input" type="email" autocomplete="off" [formField]="inviteForm.email" />
+          </app-field>
+          @if (isOwner()) {
+            <app-field label="Rol">
+              <select class="input" [formField]="inviteForm.role">
+                <option value="member">Miembro</option>
+                <option value="admin">Administrador: también invita y quita miembros</option>
+              </select>
+            </app-field>
+          }
+          <button class="button button--primary" type="submit" [disabled]="busy()">Enviar invitación</button>
+        </form>
+
+        @if (lastInvite(); as invite) {
+          <div class="alert alert--info invite-link" role="group" aria-label="Enlace de invitación">
+            <p>
+              Envíale este enlace a <strong>{{ invite.email }}</strong>. Vale 7 días, solo sirve con ese correo y solo se muestra ahora: si lo pierdes,
+              revoca la invitación y crea otra.
+            </p>
+            <input class="input" type="text" readonly aria-label="Enlace para aceptar la invitación" [value]="invite.link" (focus)="$any($event.target).select()" />
+            <div class="buttons">
+              <button class="button button--small" type="button" (click)="copyLink(invite.link)">{{ copied() ? 'Copiado' : 'Copiar enlace' }}</button>
+              <button class="button button--small" type="button" (click)="lastInvite.set(null)">Listo</button>
+            </div>
+          </div>
+        }
+      </section>
+
+      @if (invitations.error()) {
+        <app-error-state title="No se pudieron cargar las invitaciones" (retry)="invitations.reload()" />
+      } @else if (invitations.hasValue() && invitations.value().length > 0) {
+        <section aria-labelledby="circle-pending">
+          <h3 id="circle-pending">Invitaciones pendientes</h3>
+          <ul aria-label="Invitaciones pendientes">
+            @for (invitation of invitations.value(); track invitation.id) {
+              <li>
+                <span class="who">
+                  <strong>{{ invitation.email }}</strong>
+                  <span>{{ roleLabels[invitation.role] }}</span>
+                </span>
+                <span class="badge" [class.badge--warn]="invitation.expired">{{ invitation.expired ? 'Caducada' : 'Pendiente' }}</span>
+                <span class="buttons">
+                  @if (isConfirming('revoke', invitation.id)) {
+                    <button class="button button--small button--danger" type="button" [disabled]="busy()" (click)="revoke(invitation)">Sí, revocar</button>
+                    <button class="button button--small" type="button" (click)="forget()">No</button>
+                  } @else {
+                    <button class="button button--small" type="button" [disabled]="busy()" (click)="ask('revoke', invitation.id)">Revocar</button>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+
+    <section aria-labelledby="circle-members">
+      <h3 id="circle-members">Miembros</h3>
+      @if (!members.hasValue() && members.isLoading()) {
+        <app-skeleton height="96px" />
+      } @else if (members.error()) {
+        <app-error-state title="No se pudieron cargar los miembros" (retry)="members.reload()" />
+      } @else {
+        <ul aria-label="Miembros">
+          @for (member of members.value(); track member.userId) {
+            <li>
+              <span class="who">
+                <strong>{{ member.displayName }}{{ member.isYou ? ' (tú)' : '' }}</strong>
+                <span>{{ member.email }}</span>
+              </span>
+              @if (canManage(member)) {
+                <select
+                  class="input compact"
+                  [attr.aria-label]="'Rol de ' + member.displayName"
+                  [value]="member.role"
+                  [disabled]="busy()"
+                  (change)="changeRole(member, $any($event.target).value)"
+                >
+                  <option value="member">Miembro</option>
+                  @if (isOwner() || member.role === 'admin') {
+                    <option value="admin">Administrador</option>
+                  }
+                </select>
+                <span class="buttons">
+                  @if (isConfirming('remove', member.userId)) {
+                    <button class="button button--small button--danger" type="button" [disabled]="busy()" (click)="remove(member)">Sí, quitar</button>
+                    <button class="button button--small" type="button" (click)="forget()">No</button>
+                  } @else if (isConfirming('transfer', member.userId)) {
+                    <button class="button button--small button--danger" type="button" [disabled]="busy()" (click)="transferTo(member)">Sí, dejar de ser propietario</button>
+                    <button class="button button--small" type="button" (click)="forget()">No</button>
+                  } @else {
+                    <!-- The personal workspace holds its owner's finances: it does not change hands. -->
+                    @if (isOwner() && !workspace()?.isPersonal) {
+                      <button class="button button--small" type="button" [disabled]="busy()" (click)="ask('transfer', member.userId)">Hacer propietario</button>
+                    }
+                    <button class="button button--small button--danger" type="button" [disabled]="busy()" (click)="ask('remove', member.userId)">Quitar</button>
+                  }
+                </span>
+              } @else {
+                <span class="badge" [class.badge--accent]="member.role === 'owner'" [class.badge--info]="member.role === 'admin'">{{ roleLabels[member.role] }}</span>
+                @if (member.isYou && member.role !== 'owner') {
+                  <span class="buttons">
+                    @if (isConfirming('leave', member.userId)) {
+                      <button class="button button--small button--danger" type="button" [disabled]="busy()" (click)="leave(member)">Sí, salir</button>
+                      <button class="button button--small" type="button" (click)="forget()">No</button>
+                    } @else {
+                      <button class="button button--small button--danger" type="button" [disabled]="busy()" (click)="ask('leave', member.userId)">Salir del círculo</button>
+                    }
+                  </span>
+                }
+              }
+            </li>
+          }
+        </ul>
+        @if (members.value()?.length === 1) {
+          <p class="form-note">Por ahora solo estás tú.</p>
+        }
+      }
+    </section>
+  </div>
+</app-dialog>
