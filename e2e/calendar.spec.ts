@@ -35,8 +35,33 @@ test('a monthly payment is scheduled, shows on its day and in the months to come
   await page.getByRole('button', { name: 'Mes siguiente' }).click();
   await expect(page.locator('.pill.is-planned', { hasText: 'Alquiler' })).toBeVisible();
 
+  // The rent goes up: what was registered stays, and the month to come shows the new amount.
   const rules = page.getByRole('list', { name: 'Movimientos programados' });
+  await rules.getByRole('button', { name: 'Editar' }).click();
+  const edit = page.getByRole('dialog', { name: 'Editar programado' });
+  await expect(edit.getByLabel('Descripción')).toHaveValue('Alquiler');
+  await edit.getByLabel(/^Monto/).fill('1950');
+  await edit.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByRole('status')).toHaveText('«Alquiler» actualizado.');
+  await expect(page.getByRole('list', { name: 'Cifras del mes' })).toContainText('S/ 1,950.00');
+  await page.getByRole('button', { name: 'Mes anterior' }).click();
+  await expect(page.getByRole('list', { name: 'Cifras del mes' })).toContainText('S/ 3,200.00');
+  await page.getByRole('button', { name: 'Mes siguiente' }).click();
+
   await rules.getByRole('button', { name: 'Pausar' }).click();
   await expect(page.getByRole('status')).toHaveText('«Alquiler» en pausa.');
   await expect(page.locator('.pill', { hasText: 'Alquiler' })).toHaveCount(0);
+
+  // A salary paid twice a month falls on the 15th and on the last day.
+  await page.getByRole('button', { name: 'Programar movimiento' }).click();
+  await form.getByRole('button', { name: 'Ingreso' }).click();
+  await form.getByLabel('Descripción').fill('Sueldo');
+  await form.getByLabel(/^Monto/).fill('2000');
+  await form.getByLabel('Categoría').selectOption({ index: 1 });
+  await form.getByLabel('Se repite').selectOption({ label: 'Cada quincena' });
+  await expect(form.getByText('Cae el 15 y el último día de cada mes')).toBeVisible();
+  await form.getByRole('button', { name: 'Programar' }).click();
+  await expect(page.getByRole('status')).toHaveText('«Sueldo» programado: cada quincena.');
+  await page.getByRole('button', { name: 'Mes siguiente' }).click();
+  await expect(page.locator('.pill.is-planned', { hasText: 'Sueldo' })).toHaveCount(2);
 });

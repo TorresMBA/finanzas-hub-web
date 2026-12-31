@@ -92,6 +92,7 @@ export type CalendarPeriod = Schemas['CalendarResponse'];
 export type CalendarItem = Schemas['CalendarItemResponse'];
 export type RecurringRule = Schemas['RecurringRuleResponse'];
 export type CreateRecurringRuleRequest = Schemas['CreateRecurringRuleRequest'];
+export type EditRecurringRuleRequest = Schemas['EditRecurringRuleRequest'];
 export type DashboardUpcoming = Schemas['DashboardUpcomingResponse'];
 export type ImportSummary = Schemas['ImportSummaryResponse'];
 export type ImportDetail = Schemas['ImportDetailResponse'];

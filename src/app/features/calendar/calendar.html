@@ -95,6 +95,7 @@
                 <strong class="tabular" [class.is-income]="rule.type === 'income'">{{ rule.amount | money: rule.currency }}</strong>
                 <span class="badge" [class.badge--warn]="rule.status === 'paused'">{{ ruleStatusLabels[rule.status] }}</span>
                 <span class="rule-actions">
+                  <button type="button" class="link" [disabled]="busy()" (click)="openForm(rule)">Editar</button>
                   @if (rule.status === 'active') {
                     <button type="button" class="link" [disabled]="busy()" (click)="changeStatus(rule, 'pause')">Pausar</button>
                   } @else {
@@ -132,7 +133,7 @@
               <span class="names">
                 <strong>{{ item.description }}</strong>
                 <span class="lead">
-                  {{ kindLook[item.kind].label }} · {{ item.accountName }}@if (!isCardDate(item)) {
+                  {{ detail(item) }}@if (!isDateOnly(item)) {
                     · {{ item.status === 'confirmed' ? 'Registrado' : item.status === 'pending' ? 'Por confirmar' : 'Programado' }}
                   }
                 </span>
@@ -143,7 +144,7 @@
                   </span>
                 }
               </span>
-              @if (!isCardDate(item) || +item.amount > 0) {
+              @if (!isDateOnly(item) || +item.amount > 0) {
                 <strong class="tabular">{{ item.amount | money: item.currency }}</strong>
               }
             </li>
@@ -165,7 +166,7 @@
                 <strong>{{ item.description }}</strong>
                 <span class="lead">{{ formatShortDate(item.date) }} · {{ kindLook[item.kind].label }}</span>
               </span>
-              @if (!isCardDate(item) || +item.amount > 0) {
+              @if (!isDateOnly(item) || +item.amount > 0) {
                 <strong class="tabular">{{ item.amount | money: item.currency }}</strong>
               }
             </li>

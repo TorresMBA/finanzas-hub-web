@@ -1,10 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { CalendarItem, CreateRecurringRuleRequest, RecurringRule } from '../../core/api/api-types';
+import { CalendarItem, CreateRecurringRuleRequest, EditRecurringRuleRequest, RecurringRule } from '../../core/api/api-types';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 
-export const FREQUENCY_LABELS: Readonly<Record<RecurringRule['frequency'], string>> = { once: 'Una vez', monthly: 'Cada mes', yearly: 'Cada año' };
+export const FREQUENCY_LABELS: Readonly<Record<RecurringRule['frequency'], string>> = {
+  once: 'Una vez',
+  weekly: 'Cada semana',
+  semiMonthly: 'Cada quincena',
+  monthly: 'Cada mes',
+  yearly: 'Cada año',
+};
 
 export const RULE_STATUS_LABELS: Readonly<Record<RecurringRule['status'], string>> = { active: 'Activa', paused: 'En pausa', ended: 'Terminada' };
 
@@ -15,6 +21,8 @@ export const KIND_LOOK: Readonly<Record<CalendarItem['kind'], { label: string; t
   transfer: { label: 'Transferencia', tone: 'move' },
   cardDue: { label: 'Vence tarjeta', tone: 'move' },
   cardClosing: { label: 'Corte de tarjeta', tone: 'move' },
+  goalTarget: { label: 'Fecha objetivo', tone: 'move' },
+  depositMaturity: { label: 'Vence depósito', tone: 'move' },
 };
 
 export const REMINDER_OPTIONS: readonly { value: string; label: string }[] = [
@@ -44,6 +52,11 @@ export class CalendarApi {
 
   create(request: CreateRecurringRuleRequest): Promise<RecurringRule> {
     return firstValueFrom(this.http.post<RecurringRule>(`${this.base()}/recurring-rules`, request));
+  }
+
+  /** Changes what a rule expects from now on; what it registered stays. */
+  edit(ruleId: string, request: EditRecurringRuleRequest): Promise<RecurringRule> {
+    return firstValueFrom(this.http.patch<RecurringRule>(`${this.base()}/recurring-rules/${ruleId}`, request));
   }
 
   changeStatus(ruleId: string, change: 'pause' | 'resume' | 'end'): Promise<RecurringRule> {
