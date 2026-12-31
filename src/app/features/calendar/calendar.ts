@@ -30,6 +30,7 @@ const FILTERS: readonly { value: Filter; label: string }[] = [
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const PILLS_PER_DAY = 2;
+const DATE_ONLY: ReadonlySet<CalendarItem['kind']> = new Set(['cardDue', 'cardClosing', 'goalTarget', 'depositMaturity']);
 
 function matches(item: CalendarItem, filter: Filter): boolean {
   if (filter === 'cards') {
@@ -40,8 +41,8 @@ function matches(item: CalendarItem, filter: Filter): boolean {
 }
 
 /**
- * The month of the top bar day by day: what the person already registered, what they scheduled and what
- * their credit cards owe. Nothing is stored for this page; it is read from the ledger and worked out from
+ * The month of the top bar day by day: what the person already registered, what they scheduled, what
+ * their credit cards owe and when their goals and term deposits are due. Nothing is stored for this page; it is read from the ledger and worked out from
  * the rules every time. Private like the rest of their money.
  */
 @Component({
@@ -168,8 +169,14 @@ export class Calendar {
   /** The rules that still mean something: the ended ones are history. */
   protected readonly liveRules = computed(() => (valueOf(this.rules) ?? []).filter((rule) => rule.status !== 'ended'));
 
-  /** A day of the cycle of a card: a date to keep in mind, neither registered nor to be confirmed. */
-  protected readonly isCardDate = (item: CalendarItem) => item.kind === 'cardDue' || item.kind === 'cardClosing';
+  /** A date to keep in mind, of a card, a goal or a deposit: neither registered nor to be confirmed. */
+  protected readonly isDateOnly = (item: CalendarItem) => DATE_ONLY.has(item.kind);
+
+  /** What a line says under its name: what it is, where, and what the amount next to it means when it is not a movement. */
+  protected detail(item: CalendarItem): string {
+    const missing = item.kind === 'goalTarget' && Number(item.amount) > 0 ? 'falta ahorrar' : '';
+    return [KIND_LOOK[item.kind].label, item.accountName, missing].filter(Boolean).join(' · ');
+  }
 
   protected selectDay(date: string): void {
     this.chosenDay.set(date);

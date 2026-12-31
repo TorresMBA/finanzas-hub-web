@@ -21,6 +21,8 @@ export const KIND_LOOK: Readonly<Record<CalendarItem['kind'], { label: string; t
   transfer: { label: 'Transferencia', tone: 'move' },
   cardDue: { label: 'Vence tarjeta', tone: 'move' },
   cardClosing: { label: 'Corte de tarjeta', tone: 'move' },
+  goalTarget: { label: 'Fecha objetivo', tone: 'move' },
+  depositMaturity: { label: 'Vence depósito', tone: 'move' },
 };
 
 export const REMINDER_OPTIONS: readonly { value: string; label: string }[] = [

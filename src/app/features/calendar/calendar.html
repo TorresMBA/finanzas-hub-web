@@ -133,7 +133,7 @@
               <span class="names">
                 <strong>{{ item.description }}</strong>
                 <span class="lead">
-                  {{ kindLook[item.kind].label }} · {{ item.accountName }}@if (!isCardDate(item)) {
+                  {{ detail(item) }}@if (!isDateOnly(item)) {
                     · {{ item.status === 'confirmed' ? 'Registrado' : item.status === 'pending' ? 'Por confirmar' : 'Programado' }}
                   }
                 </span>
@@ -144,7 +144,7 @@
                   </span>
                 }
               </span>
-              @if (!isCardDate(item) || +item.amount > 0) {
+              @if (!isDateOnly(item) || +item.amount > 0) {
                 <strong class="tabular">{{ item.amount | money: item.currency }}</strong>
               }
             </li>
@@ -166,7 +166,7 @@
                 <strong>{{ item.description }}</strong>
                 <span class="lead">{{ formatShortDate(item.date) }} · {{ kindLook[item.kind].label }}</span>
               </span>
-              @if (!isCardDate(item) || +item.amount > 0) {
+              @if (!isDateOnly(item) || +item.amount > 0) {
                 <strong class="tabular">{{ item.amount | money: item.currency }}</strong>
               }
             </li>
