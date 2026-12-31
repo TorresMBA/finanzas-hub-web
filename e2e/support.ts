@@ -21,6 +21,19 @@ export async function pickAccount(form: Locator, label: string, account: string)
   await expect(picker).toContainText(account);
 }
 
+/** Invites someone from the circle, which has to be open, and returns the link to hand over. Leaves the circle closed. */
+export async function inviteFromCircle(page: Page, email: string): Promise<string> {
+  const circle = page.getByRole('dialog', { name: 'Tu círculo' });
+  await circle.getByLabel('Correo').fill(email);
+  await circle.getByRole('button', { name: 'Enviar invitación' }).click();
+  await expect(circle.getByRole('status')).toHaveText(`Invitación creada para ${email}.`);
+  await expect(circle.getByRole('list', { name: 'Invitaciones pendientes' }).getByText(email)).toBeVisible();
+  const link = await circle.getByLabel('Enlace para aceptar la invitación').inputValue();
+  await circle.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(circle).toBeHidden();
+  return link;
+}
+
 export function newEmail(name: string): string {
   return `${name.toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
 }

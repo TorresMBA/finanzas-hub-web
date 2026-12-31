@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { Workspace, WorkspaceKind } from '../api/api-types';
+import { Workspace, WorkspaceKind, WorkspaceRole } from '../api/api-types';
 import { SessionStore } from '../auth/session-store';
 
 const STORAGE_KEY = 'ph.workspace';
@@ -13,6 +13,8 @@ const STORAGE_KEY = 'ph.workspace';
  */
 /** What each kind is called on screen (ADR-023). */
 export const WORKSPACE_KIND_LABELS: Readonly<Record<WorkspaceKind, string>> = { personal: 'Personal', business: 'Negocio', other: 'Otros' };
+
+export const WORKSPACE_ROLE_LABELS: Readonly<Record<WorkspaceRole, string>> = { owner: 'Propietario', admin: 'Administrador', member: 'Miembro' };
 
 /**
  * How a workspace is called in a list: with its owner when it is someone else's, since everyone has a "Personal",

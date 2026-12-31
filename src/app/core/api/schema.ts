@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/shared-groups/{groupId}/expenses/{expenseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["EditSharedExpense"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/shared-groups/{groupId}/expenses/{expenseId}/link-account": {
         parameters: {
             query?: never;
@@ -2349,6 +2365,17 @@ export interface components {
         DeliveryKind: "reply" | "notice" | "verificationCode";
         /** @enum {unknown} */
         DeliveryStatus: "pending" | "sent" | "delivered" | "read" | "failed";
+        EditSharedExpenseRequest: {
+            description: string;
+            /** Format: double */
+            totalAmount: null | number | string;
+            /** Format: uuid */
+            paidByUserId: null | string;
+            /** Format: date */
+            occurredOn: null | string;
+            splitType?: components["schemas"]["SplitType"];
+            participants: components["schemas"]["SplitParticipantRequest"][];
+        };
         EditTransactionRequest: {
             type: null | components["schemas"]["TransactionType"];
             /** Format: uuid */
@@ -3264,6 +3291,7 @@ export interface components {
             canLinkAccount: boolean;
             /** Format: date-time */
             createdAt: string;
+            canEdit: boolean;
         };
         /** @enum {unknown} */
         SharedExpenseStatus: "pending" | "partiallyPaid" | "settled" | "cancelled";
@@ -5012,6 +5040,79 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditSharedExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                groupId: string;
+                expenseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditSharedExpenseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedGroupDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

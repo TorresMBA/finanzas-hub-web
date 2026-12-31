@@ -2,8 +2,10 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { Account, Category, Goal, GoalContribution, GoalDetail, GoalList } from '../../core/api/api-types';
 import { SessionStore } from '../../core/auth/session-store';
+import { CircleAccess, onCircleClosed } from '../../core/circle/circle-access';
 import { errorMessage } from '../../core/errors/error-messages';
 import { NotificationCenter } from '../../core/notifications/notification-center';
+import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { formatShortDate, formatShortMonth } from '../../shared/ui/dates';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { ErrorState } from '../../shared/ui/error-state';
@@ -40,6 +42,9 @@ export class Goals {
   private readonly api = inject(GoalsApi);
   private readonly center = inject(NotificationCenter);
   private readonly session = inject(SessionStore);
+
+  protected readonly circle = inject(CircleAccess);
+  protected readonly canInvite = inject(WorkspaceStore).canAdminister;
 
   protected readonly filters = FILTERS;
   protected readonly healthLook = HEALTH_LOOK;
@@ -114,6 +119,9 @@ export class Goals {
         this.reload();
       }
     });
+
+    // Someone may have joined the circle, or left it: they are who a goal can be shared with.
+    onCircleClosed(() => this.reload());
   }
 
   protected select(goal: Goal): void {

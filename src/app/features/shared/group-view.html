@@ -189,10 +189,13 @@
                       </li>
                     }
                   </ul>
-                  @if (row.expense.canLinkAccount || (row.expense.canCancel && row.expense.status === 'pending')) {
+                  @if (row.expense.canLinkAccount || row.expense.canEdit || (row.expense.canCancel && row.expense.status === 'pending')) {
                     <div class="expense-actions">
                       @if (row.expense.canLinkAccount) {
                         <button type="button" class="link" (click)="linkExpense.emit(row.expense)">Registrar en mi cuenta</button>
+                      }
+                      @if (row.expense.canEdit) {
+                        <button type="button" class="link" [disabled]="busy()" (click)="editExpense.emit(row.expense)">Editar</button>
                       }
                       @if (row.expense.canCancel && row.expense.status === 'pending') {
                         <button type="button" class="link danger" [disabled]="busy()" (click)="cancelExpense.emit(row.expense)">Cancelar este gasto</button>
@@ -286,7 +289,9 @@
         }
         <div class="panel-actions">
           @if (!inviting() && candidates().length > 0) {
-            <button type="button" class="link" (click)="inviting.set(true)">Invitar miembro</button>
+            <button type="button" class="link" (click)="inviting.set(true)">Sumar a alguien de tu círculo</button>
+          } @else if (candidates().length === 0 && canInvite()) {
+            <button type="button" class="link" aria-haspopup="dialog" (click)="invite.emit()">Invitar a alguien a tu círculo</button>
           }
           <label class="icon-picker">
             <span>Ícono</span>

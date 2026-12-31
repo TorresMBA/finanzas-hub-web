@@ -1,4 +1,5 @@
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { onNewVersion } from '../signals';
 
 /** The router outlet where the quick button of the frame opens a new movement, so the page behind stays. */
 export const QUICK_OUTLET = 'quick';
@@ -31,13 +32,5 @@ export class MovementsFeed {
 
 /** Calls `react` each time a movement is registered from outside the page; never on the first read. */
 export function onMovementSaved(react: () => void): void {
-  const version = inject(MovementsFeed).version;
-  let seen = untracked(version);
-  effect(() => {
-    const now = version();
-    if (now !== seen) {
-      seen = now;
-      untracked(react);
-    }
-  });
+  onNewVersion(inject(MovementsFeed).version, react);
 }

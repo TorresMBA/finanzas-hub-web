@@ -3,6 +3,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, resource, signal } from '@angular/core';
 import { Account, Category, SharedDebt, SharedDebtItem, SharedExpense, SharedGroupDetail, SharedSettlement } from '../../core/api/api-types';
 import { SessionStore } from '../../core/auth/session-store';
+import { CircleAccess, onCircleClosed } from '../../core/circle/circle-access';
 import { errorMessage } from '../../core/errors/error-messages';
 import { NotificationCenter } from '../../core/notifications/notification-center';
 import { TODAY } from '../../core/period/period-store';
@@ -53,6 +54,7 @@ export class Shared {
   private readonly center = inject(NotificationCenter);
   private readonly session = inject(SessionStore);
   private readonly today = inject(TODAY);
+  protected readonly circle = inject(CircleAccess);
 
   /** The list and every group behind it, in one go: a reload keeps what is on screen until the new data arrives. */
   protected readonly board = resource({
@@ -232,6 +234,9 @@ export class Shared {
         this.reload();
       }
     });
+
+    // Someone may have joined the circle, or left it: they are who a group can be made of.
+    onCircleClosed(() => this.reload());
   }
 
   protected showSummary(): void {
@@ -260,9 +265,10 @@ export class Shared {
     }
   }
 
-  protected openExpenseForm(detail: SharedGroupDetail): void {
+  /** A new expense of the group, or one of them to change. */
+  protected openExpenseForm(detail: SharedGroupDetail, expense?: SharedExpense): void {
     this.choosingGroup.set(false);
-    this.expenseForm.set({ detail, categories: this.categories.value() ?? [] });
+    this.expenseForm.set({ detail, categories: this.categories.value() ?? [], expense });
     this.refreshBalances();
   }
 

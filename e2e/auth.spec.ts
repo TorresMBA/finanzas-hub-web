@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { GREETING, PASSWORD, newEmail, signUp } from './support';
+import { GREETING, inviteFromCircle, PASSWORD, newEmail, signUp } from './support';
 
 test.describe('accounts', () => {
   test('a visitor is asked to sign in, registers, sets up the workspace and reaches the home page', async ({ page }) => {
@@ -25,6 +25,7 @@ test.describe('accounts', () => {
 
     await page.goto('/settings/workspace');
     await expect(page.getByText('USD')).toBeVisible();
+    await page.getByRole('button', { name: 'Invitar y gestionar miembros' }).click();
     await expect(page.getByText('Brian Quispe (tú)')).toBeVisible();
   });
 
@@ -65,14 +66,10 @@ test.describe('accounts', () => {
     await signUp(page, 'Brian');
     const juanEmail = newEmail('juan');
 
-    await page.goto('/settings/workspace');
-    await page.getByLabel('Correo').fill(juanEmail);
-    await page.getByRole('button', { name: 'Enviar invitación' }).click();
-    await expect(page.getByRole('status')).toHaveText(`Invitación creada para ${juanEmail}.`);
-    await expect(page.getByRole('list', { name: 'Invitaciones pendientes' }).getByText(juanEmail)).toBeVisible();
-
     // Brian hands the link over himself: it is on the screen, so joining does not depend on the email arriving.
-    const link = await page.getByLabel('Enlace para aceptar la invitación').inputValue();
+    await page.goto('/settings/workspace');
+    await page.getByRole('button', { name: 'Invitar y gestionar miembros' }).click();
+    const link = await inviteFromCircle(page, juanEmail);
     expect(link).toMatch(/^http:\/\/localhost:4200\/invite\/[\w-]+$/);
 
     // Juan is another person on another browser.
@@ -88,16 +85,23 @@ test.describe('accounts', () => {
 
     // He opens on Brian's workspace, already set up, so there is no onboarding for him.
     await expect(juan.getByRole('heading', { level: 1, name: GREETING })).toBeVisible();
-    await juan.goto('/settings/workspace');
+    await juan.goto('/goals');
+    await juan.getByRole('button', { name: 'Tu círculo' }).click();
     await expect(juan.getByText('Juan (tú)')).toBeVisible();
     await expect(juan.getByText('Brian', { exact: true })).toBeVisible();
     await expect(juan.getByRole('heading', { name: 'Invitar' })).toHaveCount(0);
-    await expect(juan.getByRole('button', { name: 'Salir del espacio' })).toBeVisible();
+    await expect(juan.getByRole('button', { name: 'Salir del círculo' })).toBeVisible();
 
-    // Brian sees him at once and the invitation is no longer pending.
-    await page.reload();
+    // Brian sees him the next time he opens it, and the invitation is no longer pending.
+    await page.getByRole('button', { name: 'Invitar y gestionar miembros' }).click();
     await expect(page.getByText('Juan', { exact: true })).toBeVisible();
-    await expect(page.getByText('Sin invitaciones pendientes')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Invitaciones pendientes' })).toHaveCount(0);
+
+    // Juan leaves from where he is, and goes on in his own workspace.
+    await juan.getByRole('button', { name: 'Salir del círculo' }).click();
+    await juan.getByRole('button', { name: 'Sí, salir' }).click();
+    await expect(juan.getByRole('heading', { level: 1, name: GREETING })).toBeVisible();
+    await expect(juan.getByRole('dialog')).toHaveCount(0);
     await juansBrowser.close();
   });
 
@@ -116,10 +120,11 @@ test.describe('accounts', () => {
     await account.getByRole('button', { name: 'Crear cuenta' }).click();
     await expect(account).toBeHidden();
 
-    await page.goto('/settings/workspace');
-    await page.getByLabel('Correo').fill(juanEmail);
-    await page.getByRole('button', { name: 'Enviar invitación' }).click();
-    const link = await page.getByLabel('Enlace para aceptar la invitación').inputValue();
+    // Brian wants to save with him, and invites him from the goal he is about to create.
+    await page.goto('/goals');
+    await page.getByRole('button', { name: 'Nueva meta' }).click();
+    await page.getByRole('dialog', { name: 'Nueva meta' }).getByRole('button', { name: 'Invitar a alguien' }).click();
+    const link = await inviteFromCircle(page, juanEmail);
 
     // Juan already has an account and is signed in: the link offers to join, it does not send him to his home page.
     await juan.goto(link);

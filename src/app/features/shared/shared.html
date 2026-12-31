@@ -1,6 +1,7 @@
 <app-page-header eyebrow="Compartir" title="Gastos compartidos" subtitle="Tu situación con cada grupo y cada persona, en un vistazo.">
   <!-- Not before the list arrived: it brings the members to choose from and the currency of the workspace. -->
   <div class="actions">
+    <button class="button" type="button" aria-haspopup="dialog" (click)="circle.open()"><app-icon name="group" [size]="19" />Tu círculo</button>
     <button class="button" type="button" [disabled]="!board.hasValue()" (click)="openGroupForm()"><app-icon name="group_add" [size]="19" />Nuevo grupo</button>
     <button class="button button--primary" type="button" [disabled]="active().length === 0 || waiting()" (click)="newExpense()"><app-icon name="add" [size]="19" />Nuevo gasto</button>
   </div>
@@ -25,7 +26,7 @@
 } @else if (board.error()) {
   <app-error-state title="No se pudieron cargar tus grupos" (retry)="reload()" />
 } @else if (all().length === 0) {
-  <app-empty-state icon="group" title="Todavía no divides gastos con nadie" message="Crea un grupo con otros miembros del espacio, registra lo que paga cada quien y la aplicación lleva la cuenta de lo que se deben.">
+  <app-empty-state icon="group" title="Todavía no divides gastos con nadie" message="Crea un grupo con personas de tu círculo, registra lo que paga cada quien y la aplicación lleva la cuenta de lo que se deben.">
     <button class="button button--primary button--small" type="button" (click)="openGroupForm()">Crear un grupo</button>
   </app-empty-state>
 } @else {
@@ -100,6 +101,8 @@
           (settle)="settle(data, $event.debt, $event.item)"
           (linkExpense)="linkExpense(data, $event)"
           (remind)="remind(data, $event)"
+          (invite)="circle.open()"
+          (editExpense)="openExpenseForm(data, $event)"
           (cancelExpense)="cancelExpense(data, $event)"
           (voidSettlement)="voidSettlement(data, $event)"
           (linkAccount)="linkAccount(data, $event)"
@@ -212,7 +215,7 @@
   </app-dialog>
 }
 @if (groupForm(); as target) {
-  <app-group-form [target]="target" (saved)="onGroupSaved($event)" (closed)="groupForm.set(null)" />
+  <app-group-form [target]="target" (saved)="onGroupSaved($event)" (closed)="groupForm.set(null)" (invite)="circle.open()" />
 }
 @if (expenseForm(); as target) {
   <app-expense-form [target]="target" [accounts]="accounts.value() ?? []" (saved)="onSaved($event)" (closed)="expenseForm.set(null)" />

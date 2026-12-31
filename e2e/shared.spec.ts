@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test';
-import { GREETING, pickAccount, signUp } from './support';
+import { GREETING, inviteFromCircle, pickAccount, signUp } from './support';
 
 async function openGroup(page: Page, name: string): Promise<void> {
   await page.getByRole('navigation', { name: 'Grupos' }).getByRole('button', { name: new RegExp(name) }).click();
@@ -23,10 +23,9 @@ test('a dinner of 300 split between two: Juan pays his half from his account and
   await openAccount(juan, 'Interbank', '1000');
 
   // Juan joins Brian's workspace with the link Brian gives him.
-  await page.goto('/settings/workspace');
-  await page.getByLabel('Correo').fill(juanEmail);
-  await page.getByRole('button', { name: 'Enviar invitación' }).click();
-  await juan.goto(await page.getByLabel('Enlace para aceptar la invitación').inputValue());
+  await page.goto('/shared');
+  await page.getByRole('button', { name: 'Tu círculo' }).click();
+  await juan.goto(await inviteFromCircle(page, juanEmail));
   await juan.getByRole('button', { name: 'Unirme a Personal' }).click();
   await expect(juan.getByRole('heading', { level: 1, name: GREETING })).toBeVisible();
 
@@ -53,6 +52,19 @@ test('a dinner of 300 split between two: Juan pays his half from his account and
   await page.getByRole('tab', { name: 'Actividad' }).click();
   await page.getByRole('region', { name: 'Actividad' }).getByText('Cena').click();
   await expect(page.getByRole('list', { name: 'Quién pagó su parte de Cena' })).toContainText('Debe S/ 150.00');
+
+  // He got the amount wrong: nobody has repaid, so he corrects it, and what Juan owes follows.
+  const correct = async (total: string): Promise<void> => {
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
+    const edit = page.getByRole('dialog', { name: 'Editar gasto compartido' });
+    await expect(edit.getByLabel('Descripción')).toHaveValue('Cena');
+    await edit.getByLabel(/^Monto total/).fill(total);
+    await edit.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByRole('status')).toHaveText(`«Cena» actualizado: S/ ${total}.00.`);
+  };
+  await correct('200');
+  await expect(page.getByRole('navigation', { name: 'Grupos' })).toContainText('Te deben S/ 100.00');
+  await correct('300');
 
   // Juan sees in the summary what he owes to whom, and in the group pays it from the account he already had.
   await juan.goto('/shared');

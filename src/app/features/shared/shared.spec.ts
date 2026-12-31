@@ -8,7 +8,7 @@ import { apiErrorInterceptor, idempotencyKeyInterceptor } from '../../core/http/
 import { TEST_USER, TEST_WORKSPACE, provideSession } from '../../core/testing/signed-in';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { Shared } from './shared';
-import { previewSplit } from './shared-api';
+import { previewSplit, splitOf } from './shared-api';
 
 const BASE = `/api/v1/workspaces/${TEST_WORKSPACE.id}`;
 
@@ -40,7 +40,7 @@ const DETAIL: SharedGroupDetail = {
   expenses: [
     {
       id: 'e-1', description: 'Cena', totalAmount: 300, paidByUserId: 'u-brian', paidByName: 'Brian', occurredOn: '2026-10-12', splitType: 'equal', status: 'pending',
-      myShare: 100, myPending: 100, canCancel: false, canLinkAccount: false, createdAt: '2026-10-12T15:00:00Z',
+      myShare: 100, myPending: 100, canCancel: false, canLinkAccount: false, createdAt: '2026-10-12T15:00:00Z', canEdit: false,
       shares: [
         { userId: 'u-brian', displayName: 'Brian', amount: 100, paidAmount: 100 },
         { userId: TEST_USER.id, displayName: 'Juan', amount: 100, paidAmount: 0 },
@@ -62,6 +62,18 @@ describe('previewSplit', () => {
     // What does not add up has no preview.
     expect(previewSplit(300, 'percentage', [50, 30])).toBeNull();
     expect(previewSplit(300, 'fixedAmount', [150, 100])).toBeNull();
+  });
+});
+
+describe('splitOf', () => {
+  it('brings back the percentages when they give the same amounts, and otherwise the amounts it ended up in', () => {
+    const shares = (...amounts: number[]) => amounts.map((amount, index) => ({ userId: `u${index}`, displayName: '', amount, paidAmount: 0 }));
+
+    expect(splitOf({ splitType: 'equal', totalAmount: 300, shares: shares(150, 150) })).toEqual({ type: 'equal', values: {} });
+    expect(splitOf({ splitType: 'percentage', totalAmount: 300, shares: shares(150, 90, 60) })).toEqual({ type: 'percentage', values: { u0: '50', u1: '30', u2: '20' } });
+    // Two decimals of a percentage do not reach the cent of a large amount.
+    expect(splitOf({ splitType: 'percentage', totalAmount: 99999.99, shares: shares(33333.33, 66666.66) }).type).toBe('fixedAmount');
+    expect(splitOf({ splitType: 'shares', totalAmount: 100, shares: shares(66.67, 33.33) })).toEqual({ type: 'fixedAmount', values: { u0: '66.67', u1: '33.33' } });
   });
 });
 
@@ -180,6 +192,65 @@ describe('Shared', () => {
     }
     await fixture.whenStable();
     expect(element.textContent).toContain('«Depa» eliminado.');
+  });
+
+  it('changes an expense nobody has repaid, starting from what it says', async () => {
+    const taxi = {
+      ...DETAIL.expenses[0], id: 'e-2', description: 'Taxi', totalAmount: 60, paidByUserId: TEST_USER.id, paidByName: 'Juan', myShare: 30, myPending: 0, canCancel: true, canEdit: true,
+      shares: [
+        { userId: TEST_USER.id, displayName: 'Juan', amount: 30, paidAmount: 30 },
+        { userId: 'u-pedro', displayName: 'Pedro', amount: 30, paidAmount: 0 },
+      ],
+    };
+    http.expectOne(`${BASE}/shared-groups`).flush(LIST);
+    http.expectOne(`${BASE}/accounts`).flush([]);
+    http.expectOne(`${BASE}/categories?kind=expense`).flush([]);
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne(`${BASE}/shared-groups/g-depa`).flush({ ...DETAIL, expenses: [...DETAIL.expenses, taxi] });
+    await fixture.whenStable();
+
+    const click = (selector: string, name: string) =>
+      ([...element.querySelectorAll<HTMLElement>(selector)].find((node) => node.textContent?.includes(name)) as HTMLElement).click();
+    click('nav[aria-label="Grupos"] .pick', 'Depa');
+    await fixture.whenStable();
+    click('[role="tab"]', 'Actividad');
+    await fixture.whenStable();
+    // Only the taxi is his to change.
+    expect([...element.querySelectorAll('.expense-actions button')].filter((button) => button.textContent?.trim() === 'Editar')).toHaveLength(1);
+    click('.expense-actions button', 'Editar');
+    TestBed.tick();
+    http.expectOne(`${BASE}/accounts`).flush([]);
+    await fixture.whenStable();
+
+    const form = element.querySelector('app-expense-form')!;
+    const total = form.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
+    expect(total.value).toBe('60.00');
+    expect([...form.querySelectorAll<HTMLInputElement>('.parts input[type="checkbox"]')].map((box) => box.checked)).toEqual([false, true, true]);
+    // It is in one of his accounts already: that movement follows.
+    expect(form.textContent).toContain('El movimiento que registraste en tu cuenta cambiará también.');
+    total.value = '80';
+    total.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    form.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve));
+
+    const request = http.expectOne(`${BASE}/shared-groups/g-depa/expenses/e-2`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({
+      description: 'Taxi', totalAmount: 80, paidByUserId: TEST_USER.id, occurredOn: '2026-10-12', splitType: 'equal',
+      participants: [{ userId: TEST_USER.id, value: null }, { userId: 'u-pedro', value: null }],
+    });
+    request.flush(DETAIL);
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    for (let round = 0; round < 3; round++) {
+      http.match(() => true).forEach((pending) => pending.flush(pending.request.url.endsWith('/shared-groups') ? { ...LIST, groups: [] } : []));
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+    }
+    await fixture.whenStable();
+    expect(element.textContent).toContain('«Taxi» actualizado: S/ 80.00.');
   });
 
   it('shows the activity newest first, expenses and payments mixed by when they were registered', async () => {

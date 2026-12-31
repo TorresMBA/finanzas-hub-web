@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { FormField, form, submit, validate } from '@angular/forms/signals';
 import { Goal, GoalMember } from '../../core/api/api-types';
 import { errorMessage } from '../../core/errors/error-messages';
+import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { Dialog } from '../../shared/ui/dialog';
 import { Field } from '../../shared/ui/field';
 import { parseAmount } from '../../shared/ui/money';
@@ -47,6 +48,11 @@ export type GoalFormTarget =
             }
           </fieldset>
           <p class="form-note">Solo quienes participan ven la meta. Cada quien aporta desde sus cuentas y conserva lo suyo: nadie ve las cuentas de otro.</p>
+        } @else if (target().mode === 'create' && canInvite()) {
+          <p class="form-note">
+            ¿Quieres ahorrar con alguien? Cuando esté en tu círculo podrás sumarlo a la meta.
+            <button class="link" type="button" aria-haspopup="dialog" (click)="invite.emit()">Invitar a alguien</button>
+          </p>
         }
         <div class="form-actions">
           <button class="button" type="button" (click)="closed.emit()">Cancelar</button>
@@ -82,6 +88,10 @@ export class GoalForm {
   /** Emits the message to show once the goal is saved. */
   readonly saved = output<string>();
   readonly closed = output<void>();
+  /** The person wants to bring someone into the circle first. */
+  readonly invite = output();
+
+  protected readonly canInvite = inject(WorkspaceStore).canAdminister;
 
   protected readonly currency = computed(() => {
     const target = this.target();
