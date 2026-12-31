@@ -57,6 +57,13 @@ test.describe('accessibility', () => {
         await expect(page.getByRole('heading', { level: 1, name: section.heading }).first()).toBeVisible();
         await audit(page, `${section.path} (${theme})`);
       }
+
+      await page.goto('/goals');
+      await page.getByRole('button', { name: 'Tu círculo' }).click();
+      await expect(page.getByRole('dialog', { name: 'Tu círculo' }).getByText('Axe (tú)')).toBeVisible();
+      // It fades in: halfway there, its colours are not the ones a person reads.
+      await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+      await audit(page, `círculo (${theme})`);
     });
   }
 });

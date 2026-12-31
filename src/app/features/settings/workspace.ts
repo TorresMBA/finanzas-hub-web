@@ -1,19 +1,17 @@
 import { HttpClient, httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { FormField, email, form, maxLength, required, submit } from '@angular/forms/signals';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { FormField, form, maxLength, required, submit } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { Invitation, Member, Workspace, WorkspaceDeletion, WorkspaceKind, WorkspaceRole } from '../../core/api/api-types';
+import { Workspace, WorkspaceDeletion, WorkspaceKind } from '../../core/api/api-types';
+import { CircleAccess, onCircleClosed } from '../../core/circle/circle-access';
 import { errorMessage, messageForCode } from '../../core/errors/error-messages';
 import { timeZonesWith } from '../../core/workspace/time-zones';
 import { SessionStore } from '../../core/auth/session-store';
-import { WORKSPACE_KIND_LABELS, WorkspaceStore, workspaceLabel } from '../../core/workspace/workspace-store';
-import { EmptyState } from '../../shared/ui/empty-state';
+import { WORKSPACE_KIND_LABELS, WORKSPACE_ROLE_LABELS, WorkspaceStore, workspaceLabel } from '../../core/workspace/workspace-store';
 import { ErrorState } from '../../shared/ui/error-state';
 import { Field } from '../../shared/ui/field';
 import { Skeleton } from '../../shared/ui/skeleton';
-
-const ROLE_LABELS: Readonly<Record<WorkspaceRole, string>> = { owner: 'Propietario', admin: 'Administrador', member: 'Miembro' };
 
 /** What choosing each kind means, said before the workspace is created: the kind does not change afterwards. */
 const KIND_HINTS: Readonly<Record<WorkspaceKind, string>> = {
@@ -22,10 +20,10 @@ const KIND_HINTS: Readonly<Record<WorkspaceKind, string>> = {
   personal: 'Para compartir con otras personas metas y gastos. No tiene cuentas propias: cada miembro ve las suyas personales.',
 };
 
-/** The workspace itself: its name, who belongs to it and who has been invited. Never anyone's finances. */
+/** The person's workspaces and the open one: its name, its time zone and the way to its circle. Never anyone's finances. */
 @Component({
   selector: 'app-settings-workspace',
-  imports: [Field, FormField, EmptyState, ErrorState, Skeleton],
+  imports: [Field, FormField, ErrorState, Skeleton],
   templateUrl: './workspace.html',
   styleUrl: './panel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,21 +34,17 @@ export class SettingsWorkspace {
   protected readonly workspaces = inject(WorkspaceStore);
   private readonly session = inject(SessionStore);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly feedback = viewChild<ElementRef<HTMLElement>>('feedback');
   protected readonly label = workspaceLabel;
 
-  protected readonly roleLabels = ROLE_LABELS;
+  protected readonly circle = inject(CircleAccess);
+  protected readonly roleLabels = WORKSPACE_ROLE_LABELS;
   protected readonly workspace = this.workspaces.current;
   protected readonly isOwner = computed(() => this.workspace()?.role === 'owner');
   protected readonly timeZones = computed(() => timeZonesWith(this.workspace()?.timeZone));
 
   private readonly base = computed(() => `/api/v1/workspaces/${this.workspace()?.id}`);
-  protected readonly members = httpResource<Member[]>(() =>
-    this.workspace() && this.workspaces.allowsCollaboration() ? `${this.base()}/members` : undefined,
-  );
-  protected readonly invitations = httpResource<Invitation[]>(() =>
-    this.workspace() && this.workspaces.allowsCollaboration() && this.workspaces.canAdminister() ? `${this.base()}/invitations` : undefined,
-  );
   /** Whether the owner can delete the open workspace now (ADR-024). The personal one never goes, so it is not asked. */
   protected readonly deletion = httpResource<WorkspaceDeletion>(() =>
     this.workspace() && this.isOwner() && !this.workspace()!.isPersonal ? `${this.base()}/deletion` : undefined,
@@ -72,18 +66,8 @@ export class SettingsWorkspace {
     required(path.timeZone);
   });
 
-  protected readonly inviteModel = signal({ email: '', role: 'member' as WorkspaceRole });
-
-  // The link of the invitation just created. The server answers it once and does not keep it, so it lives only here.
-  protected readonly lastInvite = signal<{ email: string; link: string } | null>(null);
-  protected readonly copied = signal(false);
-
   /** The workspace the person is being asked to confirm they want to leave. */
   protected readonly leaving = signal<string | null>(null);
-  protected readonly inviteForm = form(this.inviteModel, (path) => {
-    required(path.email, { message: 'Escribe el correo de la persona.' });
-    email(path.email, { message: 'El correo no es válido.' });
-  });
 
   protected readonly kindLabels = WORKSPACE_KIND_LABELS;
   protected readonly kinds: readonly WorkspaceKind[] = ['business', 'other', 'personal'];
@@ -95,38 +79,25 @@ export class SettingsWorkspace {
   protected readonly kindHint = computed(() => KIND_HINTS[this.newWorkspaceModel().kind]);
 
   constructor() {
-    // The form follows the selected workspace: switching it in the top bar reloads these fields.
+    // Someone may have joined or left: how many there are, and whether the workspace can be deleted, depend on it.
+    onCircleClosed(() => {
+      void this.workspaces.refresh();
+      this.deletion.reload();
+    });
+
+    // The form follows the selected workspace: switching it in the top bar reloads these fields. Loading the same
+    // one again does not, or it would throw away what was being typed.
+    const details = computed(() => ({ id: this.workspace()?.id, name: this.workspace()?.name ?? '', timeZone: this.workspace()?.timeZone ?? '' }), {
+      equal: (a, b) => a.id === b.id && a.name === b.name && a.timeZone === b.timeZone,
+    });
     effect(() => {
-      const workspace = this.workspace();
-      untracked(() => this.detailsModel.set({ name: workspace?.name ?? '', timeZone: workspace?.timeZone ?? '' }));
+      const { name, timeZone } = details();
+      untracked(() => this.detailsModel.set({ name, timeZone }));
     });
   }
 
   protected saveDetails(): void {
     void submit(this.detailsForm, () => this.run('Espacio guardado.', () => this.workspaces.update(this.detailsModel().name.trim(), this.detailsModel().timeZone)));
-  }
-
-  protected invite(): void {
-    void submit(this.inviteForm, () =>
-      this.run(`Invitación creada para ${this.inviteModel().email}.`, async () => {
-        const invitation = await firstValueFrom(this.http.post<Invitation>(`${this.base()}/invitations`, this.inviteModel()));
-        this.copied.set(false);
-        this.lastInvite.set(invitation.acceptLink ? { email: invitation.email, link: invitation.acceptLink } : null);
-        this.inviteModel.set({ email: '', role: 'member' });
-        this.inviteForm().reset();
-        this.invitations.reload();
-      }),
-    );
-  }
-
-  /** Puts the link on the clipboard. Where the browser does not allow it, the person still selects it in the box. */
-  protected async copyLink(link: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(link);
-      this.copied.set(true);
-    } catch {
-      this.copied.set(false);
-    }
   }
 
   /** Shows another of the person's workspaces. What is on screen belongs to this one, so it starts from the home page. */
@@ -142,53 +113,6 @@ export class SettingsWorkspace {
       await firstValueFrom(this.http.delete(`/api/v1/workspaces/${workspace.id}/members/${me}`));
       this.leaving.set(null);
       await this.workspaces.refresh();
-    });
-  }
-
-  /** The invitation whose "Revocar" was pressed: revoking asks once more, inline. */
-  protected readonly confirmingRevoke = signal<string | null>(null);
-
-  protected revoke(invitation: Invitation): Promise<void> {
-    this.confirmingRevoke.set(null);
-    // The link on screen may be the one being revoked.
-    this.lastInvite.set(null);
-    return this.run('Invitación revocada.', async () => {
-      await firstValueFrom(this.http.delete(`${this.base()}/invitations/${invitation.id}`));
-      this.invitations.reload();
-    });
-  }
-
-  protected changeRole(member: Member, role: string): Promise<void> {
-    return this.run(`${member.displayName} ahora es ${ROLE_LABELS[role as WorkspaceRole].toLowerCase()}.`, async () => {
-      try {
-        await firstValueFrom(this.http.patch(`${this.base()}/members/${member.userId}`, { role }));
-      } finally {
-        // Also after a refusal, so the selector goes back to the role the member really has.
-        this.members.reload();
-      }
-    });
-  }
-
-  protected remove(member: Member): Promise<void> {
-    return this.run(`${member.displayName} ya no es miembro.`, async () => {
-      await firstValueFrom(this.http.delete(`${this.base()}/members/${member.userId}`));
-      this.members.reload();
-    });
-  }
-
-  protected transferTo(member: Member): Promise<void> {
-    return this.run(`${member.displayName} es ahora el propietario.`, async () => {
-      await firstValueFrom(this.http.post(`${this.base()}/ownership-transfer`, { userId: member.userId }));
-      await this.workspaces.refresh();
-      this.members.reload();
-    });
-  }
-
-  protected leave(member: Member): Promise<void> {
-    return this.run(null, async () => {
-      await firstValueFrom(this.http.delete(`${this.base()}/members/${member.userId}`));
-      await this.workspaces.refresh();
-      await this.router.navigateByUrl('/');
     });
   }
 
@@ -217,15 +141,6 @@ export class SettingsWorkspace {
     );
   }
 
-  /** Whether the signed-in person may change this member's role or remove them. Mirrors the API's rules. */
-  protected canManage(member: Member): boolean {
-    if (member.isYou || member.role === 'owner') {
-      return false;
-    }
-
-    return this.isOwner() || (this.workspaces.canAdminister() && member.role === 'member');
-  }
-
   private async run(success: string | null, action: () => Promise<void>): Promise<void> {
     this.busy.set(true);
     this.failure.set(null);
@@ -238,7 +153,10 @@ export class SettingsWorkspace {
     } finally {
       this.busy.set(false);
       // The page is long: the answer to a button at its end has to come into view.
-      afterNextRender(() => this.feedback()?.nativeElement.scrollIntoView?.({ block: 'center' }), { injector: this.injector });
+      // Not when the action led to another page: this one is gone.
+      if (!this.destroyRef.destroyed) {
+        afterNextRender(() => this.feedback()?.nativeElement.scrollIntoView?.({ block: 'center' }), { injector: this.injector });
+      }
     }
   }
 }

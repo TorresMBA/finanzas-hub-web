@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { SharedDebt, SharedDebtItem, SharedExpense, SharedGroupDetail, SharedSettlement } from '../../core/api/api-types';
 import { TODAY } from '../../core/period/period-store';
+import { WorkspaceStore } from '../../core/workspace/workspace-store';
 import { formatShortDate, toIsoDate } from '../../shared/ui/dates';
 import { Icon } from '../../shared/ui/icon';
 import { MoneyPipe, formatMoney, sumAmounts } from '../../shared/ui/money';
@@ -95,6 +96,7 @@ function paymentItem(settlement: SharedSettlement, me: string, currency: string)
 })
 export class GroupView {
   private readonly today = inject(TODAY);
+  protected readonly canInvite = inject(WorkspaceStore).canAdminister;
 
   readonly detail = input.required<SharedGroupDetail>();
   readonly me = input.required<string>();
@@ -113,6 +115,8 @@ export class GroupView {
   protected readonly confirmingVoid = signal<string | null>(null);
   readonly linkAccount = output<SharedSettlement>();
   readonly addMember = output<{ userId: string; name: string }>();
+  /** Bring someone into the circle, so they can be added to the group. */
+  readonly invite = output<void>();
   readonly removeMember = output<{ userId: string; name: string }>();
   readonly archive = output<void>();
   /** Only offered while nothing was ever registered in the group (ADR-024). */
