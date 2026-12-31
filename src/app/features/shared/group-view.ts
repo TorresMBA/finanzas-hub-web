@@ -116,7 +116,7 @@ export class GroupView {
   readonly linkAccount = output<SharedSettlement>();
   readonly addMember = output<{ userId: string; name: string }>();
   /** Bring someone into the circle, so they can be added to the group. */
-  readonly invite = output<void>();
+  readonly invite = output();
   readonly removeMember = output<{ userId: string; name: string }>();
   readonly archive = output<void>();
   /** Only offered while nothing was ever registered in the group (ADR-024). */
