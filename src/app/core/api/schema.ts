@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/recurring-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteRecurringRule"];
+        options?: never;
+        head?: never;
+        patch: operations["EditRecurringRule"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/recurring-rules/{ruleId}/pause": {
         parameters: {
             query?: never;
@@ -495,22 +511,6 @@ export interface paths {
         put?: never;
         post: operations["EndRecurringRule"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/workspaces/{workspaceId}/recurring-rules/{ruleId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["DeleteRecurringRule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2155,6 +2155,9 @@ export interface components {
         };
         CreateRecurringRuleRequest: {
             type: null | components["schemas"]["RuleType"];
+            /** Format: date */
+            startsOn: null | string;
+            postingMode?: components["schemas"]["PostingMode"];
             /** Format: uuid */
             accountId: null | string;
             /** Format: uuid */
@@ -2164,10 +2167,7 @@ export interface components {
             description: string;
             frequency: null | components["schemas"]["RuleFrequency"];
             /** Format: date */
-            startsOn: null | string;
-            /** Format: date */
             endsOn?: null | string;
-            postingMode?: components["schemas"]["PostingMode"];
             /** Format: int32 */
             reminderDaysBefore?: null | number | string;
         };
@@ -2365,6 +2365,23 @@ export interface components {
         DeliveryKind: "reply" | "notice" | "verificationCode";
         /** @enum {unknown} */
         DeliveryStatus: "pending" | "sent" | "delivered" | "read" | "failed";
+        EditRecurringRuleRequest: {
+            /** Format: date */
+            startsOn?: null | string;
+            postingMode: null | components["schemas"]["PostingMode"];
+            /** Format: uuid */
+            accountId: null | string;
+            /** Format: uuid */
+            categoryId: null | string;
+            /** Format: double */
+            amount: null | number | string;
+            description: string;
+            frequency: null | components["schemas"]["RuleFrequency"];
+            /** Format: date */
+            endsOn?: null | string;
+            /** Format: int32 */
+            reminderDaysBefore?: null | number | string;
+        };
         EditSharedExpenseRequest: {
             description: string;
             /** Format: double */
@@ -5696,6 +5713,135 @@ export interface operations {
             };
         };
     };
+    DeleteRecurringRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditRecurringRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditRecurringRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRuleResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     PauseRecurringRule: {
         parameters: {
             query?: never;
@@ -5828,63 +5974,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    DeleteRecurringRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workspaceId: string;
-                ruleId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

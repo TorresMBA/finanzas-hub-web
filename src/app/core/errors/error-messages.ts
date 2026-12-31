@@ -86,6 +86,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'scheduling.amount_invalid': 'El monto debe ser mayor que cero, con dos decimales como máximo.',
   'scheduling.period_invalid': 'Revisa las fechas: el fin no puede ser anterior al inicio.',
   'scheduling.reminder_invalid': 'El recordatorio es el mismo día o 1, 3 o 7 días antes.',
+  'scheduling.starts_in_past': 'La próxima fecha tiene que ser hoy o después.',
+  'scheduling.rule.has_overdue': 'Hay fechas vencidas sin resolver. Regístralas u omítelas en el calendario antes de cambiar las fechas.',
   'scheduling.rule.not_active': 'Solo se pausa una regla activa.',
   'scheduling.rule.not_paused': 'Solo se reanuda una regla en pausa.',
   'scheduling.rule.ended': 'Esa regla ya había terminado.',

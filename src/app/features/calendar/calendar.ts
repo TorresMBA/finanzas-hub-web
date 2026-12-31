@@ -175,14 +175,15 @@ export class Calendar {
     this.chosenDay.set(date);
   }
 
-  protected openForm(): void {
+  /** A new movement for the day on screen, or a rule to change. */
+  protected openForm(rule?: RecurringRule): void {
     if (!(valueOf(this.accounts) ?? []).some((account) => !isManagedAccount(account.type))) {
       this.notice.set(null);
       this.failure.set('Crea primero una cuenta: un movimiento programado necesita saber de dónde sale o a dónde llega el dinero.');
       return;
     }
 
-    this.formTarget.set({ categories: valueOf(this.categories) ?? [], date: this.selectedDay() });
+    this.formTarget.set({ categories: valueOf(this.categories) ?? [], date: this.selectedDay(), rule });
     // The balances may have changed since the page loaded: the dialog shows them as they are now.
     this.accounts.reload();
   }

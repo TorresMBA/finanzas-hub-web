@@ -95,6 +95,7 @@
                 <strong class="tabular" [class.is-income]="rule.type === 'income'">{{ rule.amount | money: rule.currency }}</strong>
                 <span class="badge" [class.badge--warn]="rule.status === 'paused'">{{ ruleStatusLabels[rule.status] }}</span>
                 <span class="rule-actions">
+                  <button type="button" class="link" [disabled]="busy()" (click)="openForm(rule)">Editar</button>
                   @if (rule.status === 'active') {
                     <button type="button" class="link" [disabled]="busy()" (click)="changeStatus(rule, 'pause')">Pausar</button>
                   } @else {
