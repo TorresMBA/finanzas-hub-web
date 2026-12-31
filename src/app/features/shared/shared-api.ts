@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { CreateSharedExpenseRequest, SharedExpense, SharedGroupDetail, SharedGroups, SplitType } from '../../core/api/api-types';
+import { CreateSharedExpenseRequest, EditSharedExpenseRequest, SharedExpense, SharedGroupDetail, SharedGroups, SplitType } from '../../core/api/api-types';
 import { IDEMPOTENCY_KEY } from '../../core/http/api-interceptors';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 
@@ -68,6 +68,33 @@ export function previewSplit(total: number, type: SplitType, values: readonly nu
   return parts.map((part) => part / 100);
 }
 
+/** How an expense is divided, as the form has it: the kind, and what was typed for each person. */
+export interface SplitDraft {
+  readonly type: SplitType;
+  readonly values: Readonly<Record<string, string>>;
+}
+
+/**
+ * The split of an expense, to change it. Only what each one owes is kept, not the percentages or parts typed: the
+ * percentages come back when they give the same amounts, and anything else is shown as the amounts it ended up in.
+ */
+export function splitOf(expense: Pick<SharedExpense, 'splitType' | 'totalAmount' | 'shares'>): SplitDraft {
+  if (expense.splitType === 'equal') {
+    return { type: 'equal', values: {} };
+  }
+
+  const amounts = expense.shares.map((share) => Number(share.amount));
+  if (expense.splitType === 'percentage') {
+    const percentages = amounts.map((amount) => Math.round((amount / Number(expense.totalAmount)) * 10000) / 100);
+    const same = previewSplit(Number(expense.totalAmount), 'percentage', percentages)?.every((part, index) => part === amounts[index]);
+    if (same) {
+      return { type: 'percentage', values: Object.fromEntries(expense.shares.map((share, index) => [share.userId, String(percentages[index])])) };
+    }
+  }
+
+  return { type: 'fixedAmount', values: Object.fromEntries(expense.shares.map((share, index) => [share.userId, amounts[index].toFixed(2)])) };
+}
+
 /** The calls about the groups the signed-in person splits expenses in, in the selected workspace. */
 @Injectable({ providedIn: 'root' })
 export class SharedApi {
@@ -121,6 +148,11 @@ export class SharedApi {
   /** `key` makes the request safe to repeat: create it when the form opens, not when it is sent. */
   createExpense(groupId: string, request: CreateSharedExpenseRequest, key: string): Promise<SharedGroupDetail> {
     return firstValueFrom(this.http.post<SharedGroupDetail>(`${this.base()}/shared-groups/${groupId}/expenses`, request, this.withKey(key)));
+  }
+
+  /** Replaces what an expense says, while nobody has repaid any of it. */
+  editExpense(groupId: string, expenseId: string, request: EditSharedExpenseRequest): Promise<SharedGroupDetail> {
+    return firstValueFrom(this.http.patch<SharedGroupDetail>(`${this.base()}/shared-groups/${groupId}/expenses/${expenseId}`, request));
   }
 
   cancelExpense(groupId: string, expenseId: string): Promise<SharedGroupDetail> {

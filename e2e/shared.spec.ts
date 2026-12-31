@@ -54,6 +54,19 @@ test('a dinner of 300 split between two: Juan pays his half from his account and
   await page.getByRole('region', { name: 'Actividad' }).getByText('Cena').click();
   await expect(page.getByRole('list', { name: 'Quién pagó su parte de Cena' })).toContainText('Debe S/ 150.00');
 
+  // He got the amount wrong: nobody has repaid, so he corrects it, and what Juan owes follows.
+  const correct = async (total: string): Promise<void> => {
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
+    const edit = page.getByRole('dialog', { name: 'Editar gasto compartido' });
+    await expect(edit.getByLabel('Descripción')).toHaveValue('Cena');
+    await edit.getByLabel(/^Monto total/).fill(total);
+    await edit.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByRole('status')).toHaveText(`«Cena» actualizado: S/ ${total}.00.`);
+  };
+  await correct('200');
+  await expect(page.getByRole('navigation', { name: 'Grupos' })).toContainText('Te deben S/ 100.00');
+  await correct('300');
+
   // Juan sees in the summary what he owes to whom, and in the group pays it from the account he already had.
   await juan.goto('/shared');
   await expect(juan.getByRole('list', { name: 'Por persona' })).toContainText('Depa: le debes S/ 150.00');

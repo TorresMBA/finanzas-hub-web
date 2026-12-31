@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormField, form, submit, validate } from '@angular/forms/signals';
-import { Account, Category, SharedGroupDetail, SplitType } from '../../core/api/api-types';
+import { Account, Category, SharedExpense, SharedGroupDetail } from '../../core/api/api-types';
 import { errorMessage } from '../../core/errors/error-messages';
 import { newIdempotencyKey } from '../../core/http/api-interceptors';
 import { TODAY } from '../../core/period/period-store';
@@ -10,12 +10,13 @@ import { AccountPicker, accountGroups } from '../../shared/ui/account-picker';
 import { Dialog } from '../../shared/ui/dialog';
 import { Field } from '../../shared/ui/field';
 import { formatMoney, parseAmount } from '../../shared/ui/money';
-import { SPLIT_TYPES, SharedApi, previewSplit } from './shared-api';
+import { SPLIT_TYPES, SharedApi, previewSplit, splitOf } from './shared-api';
 
-/** What the dialog needs: the group, and the categories of the person in case they paid. */
+/** What the dialog needs: the group, the categories of the person in case they paid, and the expense when it changes one. */
 export interface ExpenseFormTarget {
   readonly detail: SharedGroupDetail;
   readonly categories: readonly Category[];
+  readonly expense?: SharedExpense;
 }
 
 const REQUIRED = { kind: 'required', message: 'Este dato es necesario.' };
@@ -23,12 +24,13 @@ const REQUIRED = { kind: 'required', message: 'Este dato es necesario.' };
 /**
  * Registers what one member paid for several and how it is divided. When the person paid it themselves they
  * can put the whole expense in one of their accounts at the same time; nobody does that for someone else.
+ * It also changes an expense nobody has repaid yet: what its payer put in an account then changes with it.
  */
 @Component({
   selector: 'app-expense-form',
   imports: [AccountPicker, Dialog, Field, FormField],
   template: `
-    <app-dialog title="Nuevo gasto compartido" (closed)="closed.emit()">
+    <app-dialog [title]="editing() ? 'Editar gasto compartido' : 'Nuevo gasto compartido'" (closed)="closed.emit()">
       <form class="form-stack" (submit)="$event.preventDefault(); save()" novalidate>
         @if (failure(); as text) {
           <div class="alert" role="alert">{{ text }}</div>
@@ -82,7 +84,10 @@ const REQUIRED = { kind: 'required', message: 'Este dato es necesario.' };
           <p class="form-note is-negative" role="status">{{ text }}</p>
         }
 
-        @if (iPaid() && usable().length > 0) {
+        @if (ledgerNote(); as text) {
+          <p class="form-note" role="status">{{ text }}</p>
+        }
+        @if (!editing() && iPaid() && usable().length > 0) {
           <label class="form-check">
             <input type="checkbox" [formField]="expenseForm.toLedger" />
             <span>Registrar también el gasto completo en una de mis cuentas. Lo que te devuelvan lo irá restando.</span>
@@ -103,7 +108,7 @@ const REQUIRED = { kind: 'required', message: 'Este dato es necesario.' };
         }
         <div class="form-actions">
           <button class="button" type="button" (click)="closed.emit()">Cancelar</button>
-          <button class="button button--primary" type="submit" [disabled]="busy()">{{ busy() ? 'Guardando…' : 'Registrar gasto' }}</button>
+          <button class="button button--primary" type="submit" [disabled]="busy()">{{ busy() ? 'Guardando…' : editing() ? 'Guardar cambios' : 'Registrar gasto' }}</button>
         </div>
       </form>
     </app-dialog>
@@ -160,16 +165,24 @@ export class ExpenseForm {
   protected readonly members = computed(() => this.target().detail.members);
   protected readonly currency = computed(() => this.target().detail.group.currency);
 
-  protected readonly splitType = signal<SplitType>('equal');
-  // Who takes part, and what each one typed for the kind of split chosen. Everyone is in to start with.
-  private readonly excluded = signal<ReadonlySet<string>>(new Set());
-  private readonly values = signal<Readonly<Record<string, string>>>({});
+  private readonly expense = computed(() => this.target().expense ?? null);
+  protected readonly editing = computed(() => this.expense() !== null);
+  private readonly split = computed(() => splitOf(this.expense() ?? { splitType: 'equal', totalAmount: 0, shares: [] }));
+
+  protected readonly splitType = linkedSignal(() => this.split().type);
+  // Who takes part, and what each one typed for the kind of split chosen. In a new expense, everyone to start with.
+  private readonly excluded = linkedSignal<ReadonlySet<string>>(() => {
+    const expense = this.expense();
+    const isOut = (userId: string) => expense !== null && !expense.shares.some((share) => share.userId === userId);
+    return new Set(this.members().map((member) => member.userId).filter(isOut));
+  });
+  private readonly values = linkedSignal(() => this.split().values);
 
   protected readonly model = linkedSignal(() => ({
-    description: '',
-    total: '',
-    date: todayIso(this.today()),
-    paidBy: this.members().find((member) => member.isMe)?.userId ?? this.members()[0]?.userId ?? '',
+    description: this.expense()?.description ?? '',
+    total: this.expense() ? Number(this.expense()?.totalAmount).toFixed(2) : '',
+    date: this.expense()?.occurredOn ?? todayIso(this.today()),
+    paidBy: this.expense()?.paidByUserId ?? this.members().find((member) => member.isMe)?.userId ?? this.members()[0]?.userId ?? '',
     toLedger: false,
     accountId: '',
     categoryId: '',
@@ -183,6 +196,27 @@ export class ExpenseForm {
   });
 
   protected readonly iPaid = computed(() => this.members().some((member) => member.isMe && member.userId === this.model().paidBy));
+  /** What happens to the movement of who paid. Of someone else's nothing is known, only that it follows if there is one. */
+  protected readonly ledgerNote = computed(() => {
+    const expense = this.expense();
+    if (!expense) {
+      return null;
+    }
+
+    const wasMine = this.members().some((member) => member.isMe && member.userId === expense.paidByUserId);
+    const samePayer = expense.paidByUserId === this.model().paidBy;
+    if (wasMine) {
+      if (expense.canLinkAccount) {
+        return null;
+      }
+
+      return samePayer ? 'El movimiento que registraste en tu cuenta cambiará también.' : 'Como lo pagó otra persona, el movimiento que registraste en tu cuenta se anulará.';
+    }
+
+    return samePayer
+      ? `Si ${expense.paidByName} lo registró en una de sus cuentas, ese movimiento cambiará también y le avisaremos.`
+      : `Si ${expense.paidByName} lo registró en una de sus cuentas, ese movimiento se anulará y le avisaremos.`;
+  });
   protected readonly unit = computed(() => SPLIT_TYPES.find((type) => type.value === this.splitType())?.label ?? '');
 
   private readonly participants = computed(() => this.members().filter((member) => !this.excluded().has(member.userId)));
@@ -259,26 +293,33 @@ export class ExpenseForm {
       try {
         const model = this.model();
         const type = this.splitType();
-        const toLedger = this.iPaid() && model.toLedger;
         const total = parseAmount(model.total) ?? 0;
+        const groupId = this.target().detail.group.id;
+        const said = {
+          description: model.description.trim(),
+          totalAmount: total,
+          paidByUserId: model.paidBy,
+          occurredOn: model.date,
+          splitType: type,
+          participants: this.participants().map((member) => ({
+            userId: member.userId,
+            value: type === 'equal' ? null : Number((this.values()[member.userId] ?? '').replace(',', '.')) || 0,
+          })),
+        };
+        const expense = this.expense();
+        if (expense) {
+          await this.api.editExpense(groupId, expense.id, said);
+          this.saved.emit(`«${said.description}» actualizado: ${formatMoney(total, this.currency())}.`);
+          return;
+        }
+
+        const toLedger = this.iPaid() && model.toLedger;
         await this.api.createExpense(
-          this.target().detail.group.id,
-          {
-            description: model.description.trim(),
-            totalAmount: total,
-            paidByUserId: model.paidBy,
-            occurredOn: model.date,
-            splitType: type,
-            participants: this.participants().map((member) => ({
-              userId: member.userId,
-              value: type === 'equal' ? null : Number((this.values()[member.userId] ?? '').replace(',', '.')) || 0,
-            })),
-            accountId: toLedger ? model.accountId : null,
-            categoryId: toLedger ? model.categoryId : null,
-          },
+          groupId,
+          { ...said, accountId: toLedger ? model.accountId : null, categoryId: toLedger ? model.categoryId : null },
           this.idempotencyKey,
         );
-        this.saved.emit(`«${model.description.trim()}» de ${formatMoney(total, this.currency())} registrado y dividido.`);
+        this.saved.emit(`«${said.description}» de ${formatMoney(total, this.currency())} registrado y dividido.`);
       } catch (error) {
         this.failure.set(errorMessage(error));
       } finally {
