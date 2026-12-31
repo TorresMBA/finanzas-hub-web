@@ -260,9 +260,10 @@ export class Shared {
     }
   }
 
-  protected openExpenseForm(detail: SharedGroupDetail): void {
+  /** A new expense of the group, or one of them to change. */
+  protected openExpenseForm(detail: SharedGroupDetail, expense?: SharedExpense): void {
     this.choosingGroup.set(false);
-    this.expenseForm.set({ detail, categories: this.categories.value() ?? [] });
+    this.expenseForm.set({ detail, categories: this.categories.value() ?? [], expense });
     this.refreshBalances();
   }
 

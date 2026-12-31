@@ -68,6 +68,7 @@ export type SharedSettlement = Schemas['SharedSettlementResponse'];
 export type SharedMember = Schemas['SharedMemberResponse'];
 export type SplitType = Schemas['SplitType'];
 export type CreateSharedExpenseRequest = Schemas['CreateSharedExpenseRequest'];
+export type EditSharedExpenseRequest = Schemas['EditSharedExpenseRequest'];
 export type Dashboard = Schemas['DashboardResponse'];
 export type DashboardMovement = Schemas['DashboardMovementResponse'];
 export type DashboardAccount = Schemas['DashboardAccountResponse'];

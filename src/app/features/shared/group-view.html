@@ -189,10 +189,13 @@
                       </li>
                     }
                   </ul>
-                  @if (row.expense.canLinkAccount || (row.expense.canCancel && row.expense.status === 'pending')) {
+                  @if (row.expense.canLinkAccount || row.expense.canEdit || (row.expense.canCancel && row.expense.status === 'pending')) {
                     <div class="expense-actions">
                       @if (row.expense.canLinkAccount) {
                         <button type="button" class="link" (click)="linkExpense.emit(row.expense)">Registrar en mi cuenta</button>
+                      }
+                      @if (row.expense.canEdit) {
+                        <button type="button" class="link" [disabled]="busy()" (click)="editExpense.emit(row.expense)">Editar</button>
                       }
                       @if (row.expense.canCancel && row.expense.status === 'pending') {
                         <button type="button" class="link danger" [disabled]="busy()" (click)="cancelExpense.emit(row.expense)">Cancelar este gasto</button>

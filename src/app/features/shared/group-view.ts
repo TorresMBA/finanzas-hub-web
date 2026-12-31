@@ -104,6 +104,7 @@ export class GroupView {
 
   readonly settle = output<SettleRequest>();
   readonly remind = output<SharedDebt>();
+  readonly editExpense = output<SharedExpense>();
   readonly cancelExpense = output<SharedExpense>();
   /** Asks to put an expense the person paid in one of their accounts. */
   readonly linkExpense = output<SharedExpense>();
