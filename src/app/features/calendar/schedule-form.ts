@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { FormField, form, submit, validate } from '@angular/forms/signals';
-import { Account, Category } from '../../core/api/api-types';
+import { Account, Category, RecurringRule } from '../../core/api/api-types';
 import { isManagedAccount } from '../../core/api/managed-accounts';
 import { errorMessage } from '../../core/errors/error-messages';
 import { AccountPicker, accountGroups } from '../../shared/ui/account-picker';
@@ -9,31 +9,36 @@ import { Field } from '../../shared/ui/field';
 import { parseAmount } from '../../shared/ui/money';
 import { CalendarApi, FREQUENCY_LABELS, REMINDER_OPTIONS } from './calendar-api';
 
-/** What the dialog needs: how to classify the money and the day it opens on. */
+/** What the dialog needs: how to classify the money, the day it opens on, and the rule when it changes one. */
 export interface ScheduleFormTarget {
   readonly categories: readonly Category[];
   readonly date: string;
+  readonly rule?: RecurringRule;
 }
 
 const REQUIRED = { kind: 'required', message: 'Este dato es necesario.' };
 
 /**
  * Schedules an income or an expense for a day: once, every month or every year. It becomes a movement on its
- * date, by itself or when the person confirms it.
+ * date, by itself or when the person confirms it. It also changes a rule: what it registered stays as it was.
  */
 @Component({
   selector: 'app-schedule-form',
   imports: [AccountPicker, Dialog, Field, FormField],
   template: `
-    <app-dialog title="Programar movimiento" (closed)="closed.emit()">
+    <app-dialog [title]="rule() ? 'Editar programado' : 'Programar movimiento'" (closed)="closed.emit()">
       <form class="form-stack" (submit)="$event.preventDefault(); save()" novalidate>
         @if (failure(); as text) {
           <div class="alert" role="alert">{{ text }}</div>
         }
-        <div class="segmented segmented--block" role="group" aria-label="Tipo de movimiento">
-          <button type="button" [attr.aria-pressed]="model().type === 'expense'" (click)="setType('expense')">Gasto</button>
-          <button type="button" [attr.aria-pressed]="model().type === 'income'" (click)="setType('income')">Ingreso</button>
-        </div>
+        @if (rule()) {
+          <p class="form-note">Lo que ya se registró no cambia. Lo demás se aplica a las fechas que siguen, y también a las vencidas que no hayas registrado.</p>
+        } @else {
+          <div class="segmented segmented--block" role="group" aria-label="Tipo de movimiento">
+            <button type="button" [attr.aria-pressed]="model().type === 'expense'" (click)="setType('expense')">Gasto</button>
+            <button type="button" [attr.aria-pressed]="model().type === 'income'" (click)="setType('income')">Ingreso</button>
+          </div>
+        }
         <app-field label="Descripción" [state]="scheduleForm.description()">
           <input class="input" type="text" placeholder="ej. Alquiler" [formField]="scheduleForm.description" />
         </app-field>
@@ -41,7 +46,7 @@ const REQUIRED = { kind: 'required', message: 'Este dato es necesario.' };
           <app-field [label]="'Monto' + (currency() ? ' (' + currency() + ')' : '')" [state]="scheduleForm.amount()">
             <input class="input" type="text" inputmode="decimal" placeholder="0.00" [formField]="scheduleForm.amount" />
           </app-field>
-          <app-field label="Fecha" [state]="scheduleForm.date()">
+          <app-field [label]="rule()?.nextDate ? 'Próxima fecha' : 'Fecha'" [state]="scheduleForm.date()">
             <input class="input" type="date" [formField]="scheduleForm.date" />
           </app-field>
         </div>
@@ -78,7 +83,7 @@ const REQUIRED = { kind: 'required', message: 'Este dato es necesario.' };
         </label>
         <div class="form-actions">
           <button class="button" type="button" (click)="closed.emit()">Cancelar</button>
-          <button class="button button--primary" type="submit" [disabled]="busy()">{{ busy() ? 'Guardando…' : 'Programar' }}</button>
+          <button class="button button--primary" type="submit" [disabled]="busy()">{{ busy() ? 'Guardando…' : rule() ? 'Guardar cambios' : 'Programar' }}</button>
         </div>
       </form>
     </app-dialog>
@@ -99,7 +104,9 @@ export class ScheduleForm {
   protected readonly reminders = REMINDER_OPTIONS;
   protected readonly frequencies = (['once', 'monthly', 'yearly'] as const).map((value) => ({ value, label: FREQUENCY_LABELS[value] }));
 
-  protected readonly model = linkedSignal(() => ({
+  protected readonly rule = computed(() => this.target().rule ?? null);
+
+  protected readonly model = linkedSignal(() => this.termsOf(this.rule()) ?? ({
     type: 'expense' as 'expense' | 'income',
     description: '',
     amount: '',
@@ -138,6 +145,23 @@ export class ScheduleForm {
   protected readonly failure = signal<string | null>(null);
   protected readonly busy = signal(false);
 
+  /** What a rule says now, with its next date; that of one with none ahead, as a paused one, is its first. */
+  private termsOf(rule: RecurringRule | null) {
+    return (
+      rule && {
+        type: rule.type,
+        description: rule.description,
+        amount: Number(rule.amount).toFixed(2),
+        date: rule.nextDate ?? rule.startsOn,
+        accountId: rule.accountId,
+        categoryId: rule.categoryId,
+        frequency: rule.frequency,
+        reminder: rule.reminderDaysBefore === null ? '' : String(rule.reminderDaysBefore),
+        automatic: rule.postingMode === 'automatic',
+      }
+    );
+  }
+
   protected setType(type: 'expense' | 'income'): void {
     // A category of the other kind no longer applies.
     this.model.update((model) => ({ ...model, type, categoryId: '' }));
@@ -149,17 +173,29 @@ export class ScheduleForm {
       this.failure.set(null);
       try {
         const model = this.model();
-        const rule = await this.api.create({
-          type: model.type,
+        const terms = {
           accountId: model.accountId,
           categoryId: model.categoryId,
           amount: parseAmount(model.amount) ?? 0,
           description: model.description.trim(),
           frequency: model.frequency,
-          startsOn: model.date,
-          postingMode: model.automatic ? 'automatic' : 'confirm',
+          postingMode: model.automatic ? ('automatic' as const) : ('confirm' as const),
           reminderDaysBefore: model.reminder === '' ? null : Number(model.reminder),
-        });
+        };
+        const current = this.rule();
+        if (current) {
+          // Dates nobody touched are not sent: a rule of the 31st whose next date is the 28th goes on being of the 31st.
+          const moved = model.frequency !== current.frequency || model.date !== this.termsOf(current)?.date;
+          const edited = await this.api.edit(current.id, {
+            ...terms,
+            startsOn: moved ? model.date : null,
+            endsOn: current.frequency === 'once' ? null : current.endsOn,
+          });
+          this.saved.emit(`«${edited.description}» actualizado.`);
+          return;
+        }
+
+        const rule = await this.api.create({ ...terms, type: model.type, startsOn: model.date });
         this.saved.emit(`«${rule.description}» programado: ${FREQUENCY_LABELS[rule.frequency].toLowerCase()}.`);
       } catch (error) {
         this.failure.set(errorMessage(error));

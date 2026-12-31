@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { CalendarItem, CreateRecurringRuleRequest, RecurringRule } from '../../core/api/api-types';
+import { CalendarItem, CreateRecurringRuleRequest, EditRecurringRuleRequest, RecurringRule } from '../../core/api/api-types';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 
 export const FREQUENCY_LABELS: Readonly<Record<RecurringRule['frequency'], string>> = { once: 'Una vez', monthly: 'Cada mes', yearly: 'Cada año' };
@@ -44,6 +44,11 @@ export class CalendarApi {
 
   create(request: CreateRecurringRuleRequest): Promise<RecurringRule> {
     return firstValueFrom(this.http.post<RecurringRule>(`${this.base()}/recurring-rules`, request));
+  }
+
+  /** Changes what a rule expects from now on; what it registered stays. */
+  edit(ruleId: string, request: EditRecurringRuleRequest): Promise<RecurringRule> {
+    return firstValueFrom(this.http.patch<RecurringRule>(`${this.base()}/recurring-rules/${ruleId}`, request));
   }
 
   changeStatus(ruleId: string, change: 'pause' | 'resume' | 'end'): Promise<RecurringRule> {
