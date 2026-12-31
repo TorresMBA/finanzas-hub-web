@@ -109,7 +109,7 @@ export class GroupForm {
   readonly saved = output<{ groupId: string; message: string }>();
   readonly closed = output<void>();
   /** The person wants to bring someone into the circle first. */
-  readonly invite = output<void>();
+  readonly invite = output();
 
   protected readonly canInvite = inject(WorkspaceStore).canAdminister;
 

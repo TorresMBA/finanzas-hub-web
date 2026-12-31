@@ -57,7 +57,7 @@ export class Circle {
   protected readonly busy = signal(false);
   private readonly confirming = signal<Pending | null>(null);
 
-  protected readonly inviteModel = signal({ email: '', role: 'member' as WorkspaceRole });
+  protected readonly inviteModel = signal<{ email: string; role: WorkspaceRole }>({ email: '', role: 'member' });
   protected readonly inviteForm = form(this.inviteModel, (path) => {
     required(path.email, { message: 'Escribe el correo de la persona.' });
     email(path.email, { message: 'El correo no es válido.' });
@@ -73,11 +73,8 @@ export class Circle {
 
   /** Whether the signed-in person may change this member's role or remove them. Mirrors the API's rules. */
   protected canManage(member: Member): boolean {
-    if (member.isYou || member.role === 'owner') {
-      return false;
-    }
-
-    return this.isOwner() || (this.workspaces.canAdminister() && member.role === 'member');
+    const mayActOn = this.isOwner() || (this.workspaces.canAdminister() && member.role === 'member');
+    return mayActOn && !member.isYou && member.role !== 'owner';
   }
 
   protected isConfirming(what: Pending['what'], id: string): boolean {
