@@ -111,6 +111,24 @@ describe('Calendar', () => {
     expect(texts('[role="status"]')).toEqual(['«Seguro» registrado.']);
   });
 
+  it('shows when a goal and a deposit are due as dates, with nothing to register', async () => {
+    await create();
+    http.expectOne(CALENDAR_URL).flush({
+      ...OCTOBER,
+      items: [
+        item('goal:g1', '2026-10-13', 'Meta: Viaje', { kind: 'goalTarget', status: 'scheduled', amount: 700, accountName: '' }),
+        item('deposit:h1', '2026-10-13', 'Vence Plazo fijo', { kind: 'depositMaturity', status: 'scheduled', amount: 1004.87, accountName: 'Caja Cusco' }),
+      ],
+    });
+    http.expectOne(`${BASE}/recurring-rules`).flush([]);
+    http.expectOne(`${BASE}/accounts`).flush([]);
+    http.expectOne(`${BASE}/categories`).flush([]);
+    await fixture.whenStable();
+    expect(texts('.panel:first-child .items .lead')).toEqual(['Fecha objetivo · falta ahorrar', 'Vence depósito · Caja Cusco']);
+    expect(texts('.panel:first-child .items .tabular')).toEqual(['S/ 700.00', 'S/ 1,004.87']);
+    expect(element.querySelector('.item-actions')).toBeNull();
+  });
+
   it('changes a rule without sending the dates nobody touched, so one of the 31st goes on being of the 31st', async () => {
     const rent: RecurringRule = {
       id: 'r2', type: 'expense', description: 'Alquiler', amount: 300, currency: 'PEN', accountId: 'a-bcp', accountName: 'BCP', categoryId: 'c-home', categoryName: 'Vivienda',

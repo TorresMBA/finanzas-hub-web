@@ -2012,7 +2012,7 @@ export interface components {
             months: components["schemas"]["BudgetSuggestionMonth"][];
         };
         /** @enum {unknown} */
-        CalendarItemKind: "income" | "expense" | "transfer" | "cardDue" | "cardClosing";
+        CalendarItemKind: "income" | "expense" | "transfer" | "cardDue" | "cardClosing" | "goalTarget" | "depositMaturity";
         CalendarItemResponse: {
             id: string;
             /** Format: date */
