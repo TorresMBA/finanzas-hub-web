@@ -1,0 +1,217 @@
+@if (!connection.hasValue() && connection.isLoading()) {
+  <app-skeleton height="96px" />
+} @else if (connection.error()) {
+  <app-error-state title="No se pudo cargar la sincronización de Bluecoins" (retry)="connection.reload()" />
+} @else if (connection.value(); as state) {
+  @if (state.isAvailable) {
+    <section class="card panel" aria-labelledby="bluecoins-title">
+      <h2 id="bluecoins-title">Bluecoins desde tu celular</h2>
+      <app-switch title="Sincronizar Bluecoins" [description]="switchHint()" [disabled]="busy()" [checked]="on()" (checkedChange)="turn($event)" />
+
+      @if (failure(); as text) {
+        <div class="alert" role="alert">{{ text }}</div>
+      }
+      @if (notice(); as text) {
+        <div class="alert alert--ok" role="status">{{ text }}</div>
+      }
+
+      @if (on()) {
+        @if (!state.isVerified || changingFolder()) {
+          <ol class="steps" aria-label="Pasos para conectar la carpeta">
+            <li>
+              <strong>Comparte la carpeta de Bluecoins en Google Drive</strong>
+              <span class="lead">En Drive, abre el menú de la carpeta, elige Compartir y añade este correo como Lector. Solo podrá leer esa carpeta.</span>
+              <span class="copy"><code>{{ state.readerEmail }}</code><button type="button" class="link" (click)="copy(state.readerEmail)">Copiar correo</button></span>
+            </li>
+            <li>
+              <form (submit)="$event.preventDefault(); connect()">
+                <label class="field">
+                  <span>Pega el enlace de esa carpeta</span>
+                  <input class="input" type="url" maxlength="500" placeholder="https://drive.google.com/drive/folders/…" [value]="folder()"
+                    (input)="folder.set($any($event.target).value)" />
+                </label>
+                <div class="actions">
+                  <button type="submit" class="button button--small" [disabled]="busy() || !folder().trim()">Guardar carpeta</button>
+                  @if (changingFolder()) {
+                    <button type="button" class="button button--small" (click)="changingFolder.set(false)">Cancelar</button>
+                  }
+                </div>
+              </form>
+            </li>
+            @if (state.folderId && !changingFolder()) {
+              <li>
+                <strong>Demuestra que es tuya</strong>
+                <span class="lead">Crea dentro de ella una carpeta vacía con este nombre exacto. Podrás borrarla después.</span>
+                <span class="copy"><code>{{ state.code }}</code><button type="button" class="link" (click)="copy(state.code)">Copiar nombre</button></span>
+                <button type="button" class="button button--small button--primary" [disabled]="busy()" (click)="verify()">Ya la creé, comprobar</button>
+              </li>
+            }
+          </ol>
+        } @else {
+          @if (state.isRequested) {
+            <div class="alert alert--info" role="status">Sincronizando. Suele tardar menos de un minuto; puedes salir de esta página.</div>
+          } @else if (checkNote(); as note) {
+            <div class="alert" [class.alert--info]="!note.isProblem">{{ note.text }}</div>
+          }
+          @if (state.isStarted) {
+            <dl>
+              <div><dt>Última sincronización</dt><dd>{{ moment(state.syncedAt) }}</dd></div>
+              <div><dt>Última copia del celular</dt><dd>{{ moment(state.copyAt) }}</dd></div>
+              @if (+state.waiting > 0) {
+                <div><dt>Por revisar</dt><dd>{{ state.waiting }} {{ +state.waiting === 1 ? 'movimiento' : 'movimientos' }}</dd></div>
+              }
+            </dl>
+          } @else if (!reviewing()) {
+            <p class="lead">Carpeta conectada. Nada entra a tus cuentas hasta que revises qué traería y lo confirmes.</p>
+          }
+          <div class="actions">
+            @if (!reviewing()) {
+              @if (state.isStarted) {
+                <button type="button" class="button button--small button--primary" [disabled]="busy() || state.isRequested" (click)="sync('hold', null)">Sincronizar ahora</button>
+              }
+              <button type="button" class="button button--small" [class.button--primary]="!state.isStarted" [disabled]="state.isRequested" (click)="review()">
+                {{ state.isStarted ? 'Revisar' : 'Ver qué traería' }}
+              </button>
+              <button type="button" class="button button--small" (click)="changeFolder()">Cambiar de carpeta o cuenta de Google</button>
+            } @else {
+              <button type="button" class="button button--small" (click)="reviewing.set(false)">Cerrar revisión</button>
+            }
+          </div>
+        }
+      }
+    </section>
+
+    @if (on() && reviewing()) {
+      @if (preview.isLoading() && !preview.hasValue()) {
+        <app-skeleton height="320px" />
+      } @else if (preview.error(); as error) {
+        <app-error-state title="No se pudo leer la copia" [message]="messageOf(error)" (retry)="preview.reload()" />
+      } @else if (preview.value(); as data) {
+        <section class="card panel" aria-labelledby="bluecoins-review-title" [attr.aria-busy]="preview.isLoading()">
+          <h3 id="bluecoins-review-title">Qué cambiaría en tus cuentas</h3>
+          <ul class="counts" aria-label="Resumen de la copia">
+            @for (count of counts(); track count.label) {
+              <li [class.is-warn]="count.warn"><strong class="tabular">{{ count.value }}</strong><span>{{ count.label }}</span></li>
+            }
+          </ul>
+
+          @if (accountRows().length > 0) {
+            <h4>Cuentas</h4>
+            <ul class="rows" aria-label="Cuentas de Bluecoins">
+              @for (row of accountRows(); track row.externalId) {
+                <li>
+                  <span class="names">
+                    <strong>{{ row.name }}</strong>
+                    <span class="lead">{{ row.currency }} · {{ row.movementCount }} movimientos{{ row.isCreditCard ? ' · Tarjeta: si no la tienes, créala primero en Cuentas' : '' }}</span>
+                  </span>
+                  <select class="input" [attr.aria-label]="'Cuenta para ' + row.name" [disabled]="busy()" (change)="chooseAccount(row, $any($event.target).value)">
+                    <option value="" [selected]="!accountChoice(row)">Elige una cuenta</option>
+                    @for (account of accountsFor(row); track account.id) {
+                      <option [value]="account.id" [selected]="accountChoice(row) === account.id">{{ account.name }}</option>
+                    }
+                    @if (!row.isCreditCard) {
+                      @for (type of newAccountTypes; track type.value) {
+                        <option [value]="'new:' + type.value" [selected]="accountChoice(row) === 'new:' + type.value">Crear «{{ row.name }}» ({{ type.label }})</option>
+                      }
+                    }
+                  </select>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (categoryRows().length > 0) {
+            <div class="title-row">
+              <h4>Categorías</h4>
+              @if (unchosenCategories() > 0) {
+                <button type="button" class="link" [disabled]="busy()" (click)="createMissing()">Crear las que faltan ({{ unchosenCategories() }})</button>
+              }
+            </div>
+            <ul class="rows scroll" aria-label="Categorías de Bluecoins">
+              @for (row of categoryRows(); track categoryKey(row)) {
+                <li>
+                  <span class="names">
+                    <strong>{{ categoryName(row) }}</strong>
+                    <span class="lead">{{ row.isIncome ? 'Ingreso' : 'Gasto' }} · {{ row.movementCount }} movimientos</span>
+                  </span>
+                  <select class="input" [attr.aria-label]="'Categoría para ' + categoryName(row)" [disabled]="busy()" (change)="chooseCategory(row, $any($event.target).value)">
+                    <option value="" [selected]="!categoryChoice(row)">Elige una categoría</option>
+                    <option value="new" [selected]="categoryChoice(row) === 'new'">Crear «{{ categoryName(row) }}»</option>
+                    @for (option of categoriesFor(row); track option.id) {
+                      <option [value]="option.id" [selected]="categoryChoice(row) === option.id">{{ option.label }}</option>
+                    }
+                  </select>
+                </li>
+              }
+            </ul>
+          }
+          @if (chosenCount() > 0) {
+            <button type="button" class="link" (click)="showChosen.set(!showChosen())">
+              {{ showChosen() ? 'Ocultar las ya elegidas' : 'Cambiar las ya elegidas (' + chosenCount() + ')' }}
+            </button>
+          }
+          @if (unsaved() > 0) {
+            <div class="save">
+              <span class="lead">Guarda lo que elegiste para ver qué cambiaría.</span>
+              <button type="button" class="button button--small button--primary" [disabled]="busy()" (click)="save()">Guardar equivalencias</button>
+            </div>
+          }
+
+          @if (+data.counts.matched > 0) {
+            <fieldset>
+              <legend>{{ data.counts.matched }} parecen estar ya registrados (misma cuenta, día y monto)</legend>
+              @for (option of matchOptions; track option.value) {
+                <label class="form-check">
+                  <input type="radio" name="bluecoins-matches" [value]="option.value" [checked]="matches() === option.value" (change)="matches.set(option.value)" />
+                  <span>{{ option.label }}</span>
+                </label>
+              }
+            </fieldset>
+          }
+
+          @if (attention().length > 0) {
+            <app-disclosure [label]="'Ver los que necesitan atención (' + attention().length + ')'" openLabel="Ocultar los que necesitan atención">
+              <ul class="rows scroll" aria-label="Movimientos que necesitan atención">
+                @for (change of attention(); track change.externalId) {
+                  <li>
+                    <span class="names">
+                      <strong>{{ change.description || 'Movimiento ' + change.externalId }}</strong>
+                      <span class="lead">{{ change.occurredOn ? formatShortDate(change.occurredOn) + ' · ' : '' }}{{ change.account ? change.account + ' · ' : '' }}{{ reasonOf(change) }}</span>
+                    </span>
+                    @if (change.amount !== null) {
+                      <strong class="tabular">{{ change.amount | money: currencyOf(change) }}</strong>
+                    }
+                  </li>
+                }
+              </ul>
+            </app-disclosure>
+          }
+
+          @if (differences().length > 0) {
+            <app-disclosure [label]="'Comparar saldos (' + differences().length + ' no coinciden)'" openLabel="Ocultar saldos">
+              <p class="lead">Como están ahora, antes de sincronizar. Lo que falta traer puede explicar la diferencia.</p>
+              <ul class="rows" aria-label="Saldos que no coinciden">
+                @for (balance of differences(); track balance.externalId) {
+                  <li>
+                    <span class="names"><strong>{{ balance.name }}</strong></span>
+                    <span class="lead tabular">Bluecoins {{ balance.bluecoins | money: balance.currency }} · Aquí {{ balance.finanzasHub! | money: balance.currency }}</span>
+                  </li>
+                }
+              </ul>
+            </app-disclosure>
+          }
+
+          @if (data.counts.needsConfirmation) {
+            <label class="form-check">
+              <input type="checkbox" [checked]="removalsAccepted()" (change)="removalsAccepted.set($any($event.target).checked)" />
+              <span>Esta copia quitaría {{ data.counts.removals }} movimientos, más de lo normal. Los revisé y quiero anularlos aquí.</span>
+            </label>
+          }
+          <button type="button" class="button button--primary" [disabled]="!canSync()" (click)="confirm(data)">
+            {{ state.isStarted ? 'Sincronizar' : 'Confirmar y empezar a sincronizar' }}
+          </button>
+        </section>
+      }
+    }
+  }
+}

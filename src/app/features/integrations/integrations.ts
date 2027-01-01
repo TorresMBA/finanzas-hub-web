@@ -20,14 +20,9 @@ import { Icon } from '../../shared/ui/icon';
 import { MoneyPipe } from '../../shared/ui/money';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Skeleton } from '../../shared/ui/skeleton';
-import { IntegrationsApi, NEW_ACCOUNT_TYPES, RecordFilter, STATE_LOOK } from './integrations-api';
+import { Bluecoins } from './bluecoins';
+import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES, RecordFilter, STATE_LOOK } from './integrations-api';
 import { isManagedAccount } from '../../core/api/managed-accounts';
-
-interface CategoryOption {
-  id: string;
-  label: string;
-  isIncome: boolean;
-}
 
 const FORMAT_LABEL: Readonly<Record<ImportSummary['format'], string>> = { csv: 'CSV de banco', bluecoins: 'Bluecoins', ofx: 'OFX', xlsx: 'Excel de banco' };
 const PAGE = 100;
@@ -39,7 +34,7 @@ const PAGE = 100;
  */
 @Component({
   selector: 'app-integrations',
-  imports: [EmptyState, ErrorState, Icon, MoneyPipe, PageHeader, Skeleton],
+  imports: [Bluecoins, EmptyState, ErrorState, Icon, MoneyPipe, PageHeader, Skeleton],
   templateUrl: './integrations.html',
   styleUrl: './integrations.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,7 +85,6 @@ export class Integrations {
   protected readonly incomeCategories = computed(() => this.categoryOptions().filter((option) => option.isIncome));
   protected readonly expenseCategories = computed(() => this.categoryOptions().filter((option) => !option.isIncome));
 
-  /** The filters of the review, each with how many lines it has; an empty one is not offered. */
   /** The counts of the import on screen, as numbers. */
   protected readonly counts = computed(() => {
     const counts = this.detail.value()?.counts;
@@ -104,6 +98,7 @@ export class Integrations {
     };
   });
 
+  /** The filters of the review, each with how many lines it has; an empty one is not offered. */
   protected readonly filters = computed(() => {
     if (!this.detail.hasValue()) {
       return [];
@@ -131,6 +126,12 @@ export class Integrations {
     const moment = new Date(timestamp);
     const local = new Date(moment.getTime() - moment.getTimezoneOffset() * 60_000);
     return formatShortDate(local.toISOString().slice(0, 10));
+  }
+
+  /** Accounts or categories were created for what comes from Bluecoins. */
+  protected refreshChoices(): void {
+    this.accounts.reload();
+    this.categories.reload();
   }
 
   protected accountValue(mapping: ImportAccountMapping): string {

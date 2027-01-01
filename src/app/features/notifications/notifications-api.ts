@@ -10,6 +10,7 @@ export const CATEGORY_LOOK: Readonly<Record<NotificationCategory, { label: strin
   goals: { label: 'Metas', hint: 'Aportes de otros participantes y metas alcanzadas.', icon: 'flag' },
   shared: { label: 'Gastos compartidos', hint: 'Un gasto nuevo con tu parte, un pago o un recordatorio.', icon: 'group' },
   bills: { label: 'Pagos y vencimientos', hint: 'Recordatorios de lo que programaste y tarjetas por vencer.', icon: 'event' },
+  sync: { label: 'Sincronización de Bluecoins', hint: 'Cuando necesita que confirmes algo o deja de llegar.', icon: 'sync_problem' },
 };
 
 /** The calls about the inbox and the notification settings of the signed-in person. They do not depend on the workspace. */
