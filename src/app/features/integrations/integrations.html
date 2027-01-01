@@ -185,6 +185,8 @@
 } @else {
   <div class="layout">
     <div class="main">
+      <app-bluecoins [accounts]="usableAccounts()" [categories]="categoryOptions()" (opened)="refreshChoices()" />
+
       <!-- Upload: the file is read and waits for review. -->
       <section class="card panel upload" aria-labelledby="upload-title">
         <h2 id="upload-title">Importar un archivo</h2>

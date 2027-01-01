@@ -1,9 +1,16 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { CategorizationRule, ImportDetail, ImportRecordState, NewAccountType } from '../../core/api/api-types';
+import { BluecoinsConnection, BluecoinsMatches, CategorizationRule, ImportDetail, ImportRecordState, MapBluecoinsRequest, NewAccountType } from '../../core/api/api-types';
 import { IDEMPOTENCY_KEY } from '../../core/http/api-interceptors';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
+
+/** A category or subcategory in use, as "Comida / Restaurantes". */
+export interface CategoryOption {
+  id: string;
+  label: string;
+  isIncome: boolean;
+}
 
 export type RecordFilter = 'all' | 'pending' | 'ready' | 'duplicate' | 'excluded' | 'invalid' | 'imported';
 
@@ -39,6 +46,8 @@ export class IntegrationsApi {
   readonly rulesUrl = computed(() => (this.ready() ? `${this.base()}/categorization-rules` : undefined));
   readonly accountsUrl = computed(() => (this.ready() ? `${this.base()}/accounts` : undefined));
   readonly categoriesUrl = computed(() => (this.ready() ? `${this.base()}/categories` : undefined));
+
+  readonly bluecoinsUrl = computed(() => (this.ready() ? `${this.base()}/bluecoins/connection` : undefined));
 
   detailUrl(importId: string | null, filter: RecordFilter, offset: number): string | undefined {
     if (!this.ready() || !importId) {
@@ -91,6 +100,28 @@ export class IntegrationsApi {
 
   discard(importId: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${this.base()}/imports/${importId}`));
+  }
+
+  /** Another folder, like one of another Google account, has to be shown to be theirs again. */
+  connectBluecoins(folder: string): Promise<BluecoinsConnection> {
+    return firstValueFrom(this.http.put<BluecoinsConnection>(`${this.base()}/bluecoins/connection`, { folder }));
+  }
+
+  turnBluecoins(isEnabled: boolean): Promise<BluecoinsConnection> {
+    return firstValueFrom(this.http.patch<BluecoinsConnection>(`${this.base()}/bluecoins/connection`, { isEnabled }));
+  }
+
+  verifyBluecoins(): Promise<BluecoinsConnection> {
+    return firstValueFrom(this.http.post<BluecoinsConnection>(`${this.base()}/bluecoins/connection/verify`, null));
+  }
+
+  mapBluecoins(choices: MapBluecoinsRequest): Promise<void> {
+    return firstValueFrom(this.http.put<void>(`${this.base()}/bluecoins/mappings`, choices));
+  }
+
+  /** It only leaves it asked for: the work is done in the background within a minute. */
+  requestBluecoinsSync(matches: BluecoinsMatches, confirmedRemovals: number | null): Promise<BluecoinsConnection> {
+    return firstValueFrom(this.http.post<BluecoinsConnection>(`${this.base()}/bluecoins/connection/sync`, { matches, confirmedRemovals }));
   }
 
   saveRule(rule: { id?: string; pattern: string; categoryId: string; isActive: boolean }): Promise<CategorizationRule> {

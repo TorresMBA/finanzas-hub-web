@@ -27,6 +27,7 @@ const CHANNEL_ROWS = [
   { category: 'bills', inbox: 'inboxBills', email: 'emailBills', whatsApp: 'whatsAppBills' },
   { category: 'goals', inbox: 'inboxGoals', email: 'emailGoals', whatsApp: 'whatsAppGoals' },
   { category: 'shared', inbox: 'inboxShared', email: 'emailShared', whatsApp: 'whatsAppShared' },
+  { category: 'sync', inbox: 'inboxSync', email: 'emailSync', whatsApp: 'whatsAppSync' },
 ] as const satisfies readonly { category: NotificationCategory; inbox: string; email: string; whatsApp: string }[];
 
 const SEVERITY_COLOR: Readonly<Record<Notification['severity'], TileColor>> = { info: 'blue', warning: 'amber', critical: 'red' };
@@ -125,16 +126,19 @@ export class Notifications {
       inboxBills: inbox.get('bills') ?? true,
       inboxGoals: inbox.get('goals') ?? true,
       inboxShared: inbox.get('shared') ?? true,
+      inboxSync: inbox.get('sync') ?? true,
       emailBudget: email.get('budget') ?? true,
       emailLargeMovement: email.get('largeMovement') ?? false,
       emailBills: email.get('bills') ?? true,
       emailGoals: email.get('goals') ?? false,
       emailShared: email.get('shared') ?? false,
+      emailSync: email.get('sync') ?? true,
       whatsAppBudget: whatsApp.get('budget') ?? false,
       whatsAppLargeMovement: whatsApp.get('largeMovement') ?? false,
       whatsAppBills: whatsApp.get('bills') ?? false,
       whatsAppGoals: whatsApp.get('goals') ?? false,
       whatsAppShared: whatsApp.get('shared') ?? false,
+      whatsAppSync: whatsApp.get('sync') ?? false,
       quietHoursEnabled: settings?.quietHoursEnabled ?? true,
       quietFrom: (settings?.quietFrom ?? '22:00').slice(0, 5),
       quietTo: (settings?.quietTo ?? '07:00').slice(0, 5),

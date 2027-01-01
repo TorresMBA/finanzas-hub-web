@@ -82,6 +82,7 @@ const OPENING: Transaction = {
   category: null,
   tags: [],
   isEditable: false,
+  isFromBluecoins: false,
   createdAt: '2026-10-01T10:00:00Z',
   voidReason: null,
   transfer: null,
