@@ -144,7 +144,9 @@ function conversionStory(item: Transaction, conversion: Conversion, today: numbe
         }
       </div>
     }
-    @if (item.status !== 'voided') {
+    @if (item.isFromBluecoins) {
+      <p class="origin">Viene de Bluecoins. Edítalo o elimínalo en la app de tu celular y cambiará aquí en la siguiente sincronización.</p>
+    } @else if (item.status !== 'voided') {
       @if (confirmingVoid()) {
         <form class="void" (submit)="$event.preventDefault(); voided.emit(reason().trim() || null)">
           <label>
@@ -203,6 +205,14 @@ function conversionStory(item: Transaction, conversion: Conversion, today: numbe
       font-weight: 600;
       color: var(--mu);
       font-variant-numeric: tabular-nums;
+    }
+    .origin {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bls);
+      color: var(--bl);
+      font-size: 13px;
+      text-wrap: pretty;
     }
     .adjust {
       align-self: flex-start;

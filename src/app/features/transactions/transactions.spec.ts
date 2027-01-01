@@ -49,6 +49,7 @@ const movement = (id: string, description: string, signedAmount: number, occurre
   category: { id: 'c-groceries', name: 'Supermercado', parentName: null, icon: 'shopping_cart', color: 'green' },
   tags: [],
   isEditable: true,
+  isFromBluecoins: false,
   createdAt: '2026-10-12T10:00:00Z',
   voidReason: null,
   transfer: null,
@@ -388,6 +389,17 @@ describe('Transactions', () => {
 
     expect(form()).toBeNull();
     expect(element.querySelector('[role="status"]')?.textContent).toBe('Transferencia de S/ 375.00 registrada.');
+  });
+
+  it('says where a movement of Bluecoins is corrected instead of offering to change it', async () => {
+    lists();
+    listRequest().flush(page([{ ...WONG, isEditable: false, isFromBluecoins: true }]));
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('.row')!.click();
+    await settle();
+
+    expect(element.querySelector('app-transaction-detail')?.textContent).toContain('Viene de Bluecoins');
+    expect(texts('app-transaction-detail button')).not.toContain('Anular');
   });
 
   it('edits a transfer from its origin, whichever side the list shows, and keeps an account archived since', async () => {

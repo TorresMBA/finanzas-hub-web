@@ -57,6 +57,7 @@ describe('Integrations', () => {
     http.expectOne(`${BASE}/categorization-rules`).flush([]);
     http.expectOne(`${BASE}/accounts`).flush([{ id: 'a-bcp', name: 'BCP', currency: 'PEN', type: 'bank', isArchived: false }]);
     http.expectOne(`${BASE}/categories`).flush([]);
+    http.expectOne(`${BASE}/bluecoins/connection`).flush({ isAvailable: false });
     await fixture.whenStable();
 
     (Array.from(element.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Revisar') as HTMLButtonElement).click();
