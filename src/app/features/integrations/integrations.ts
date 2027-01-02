@@ -8,6 +8,7 @@ import {
   ImportAccountMapping,
   ImportCategoryMapping,
   ImportDetail,
+  ImportKept,
   ImportRecord,
   ImportSummary,
   NewAccountType,
@@ -20,8 +21,9 @@ import { Icon } from '../../shared/ui/icon';
 import { MoneyPipe } from '../../shared/ui/money';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Skeleton } from '../../shared/ui/skeleton';
+import { Switch } from '../../shared/ui/switch';
 import { Bluecoins } from './bluecoins';
-import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES, RecordFilter, STATE_LOOK } from './integrations-api';
+import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES, NOT_SENT, RecordFilter, STATE_LOOK } from './integrations-api';
 import { isManagedAccount } from '../../core/api/managed-accounts';
 
 const FORMAT_LABEL: Readonly<Record<ImportSummary['format'], string>> = { csv: 'CSV de banco', bluecoins: 'Bluecoins', ofx: 'OFX', xlsx: 'Excel de banco', template: 'Plantilla' };
@@ -34,7 +36,7 @@ const PAGE = 100;
  */
 @Component({
   selector: 'app-integrations',
-  imports: [Bluecoins, EmptyState, ErrorState, Icon, MoneyPipe, PageHeader, Skeleton],
+  imports: [Bluecoins, EmptyState, ErrorState, Icon, MoneyPipe, PageHeader, Skeleton, Switch],
   templateUrl: './integrations.html',
   styleUrl: './integrations.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,6 +67,8 @@ export class Integrations {
   protected readonly failure = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
+  /** Asked for with each import: sending is never taken for granted. */
+  protected readonly sendToBluecoins = signal(false);
   private commitKey = crypto.randomUUID();
 
   /** Where a statement can go: the accounts in use, except the funds of goals, which only their goal moves. */
@@ -97,6 +101,27 @@ export class Integrations {
       imported: Number(counts?.imported ?? 0),
     };
   });
+
+  /** What the option of sending would do with the import on screen, as a sentence. */
+  protected readonly sendingHint = computed(() => {
+    const sending = this.detail.value()?.bluecoins;
+    const [sent, later] = [Number(sending?.sent ?? 0), Number(sending?.later ?? 0)];
+    if (sent + later === 0) {
+      return 'Ninguno de estos movimientos puede ir a tu celular.';
+    }
+
+    const now = `${sent} ${sent === 1 ? 'aparecerá' : 'aparecerán'} en tu celular en unos minutos.`;
+    const then = `${later} de fecha futura ${later === 1 ? 'irá cuando llegue su día' : 'irán cuando llegue su día'}.`;
+    return `${[sent > 0 ? now : '', later > 0 ? then : ''].filter(Boolean).join(' ')} Una vez enviados, se corrigen allí.`;
+  });
+
+  /** "2 no se envían: su cuenta no está entre las de Bluecoins (líneas 4 y 9)". */
+  protected keptText(kept: ImportKept): string {
+    const count = Number(kept.count);
+    const lines = new Intl.ListFormat('es', { type: 'conjunction' }).format([...kept.lines.map(String), ...(count > kept.lines.length ? ['otras'] : [])]);
+    const reason = NOT_SENT[kept.reason as keyof typeof NOT_SENT];
+    return `${count} no se ${count === 1 ? 'envía' : 'envían'}: ${reason} (${count === 1 ? 'línea' : 'líneas'} ${lines}).`;
+  }
 
   /** The filters of the review, each with how many lines it has; an empty one is not offered. */
   protected readonly filters = computed(() => {
@@ -181,6 +206,7 @@ export class Integrations {
 
   protected open(importId: string): void {
     this.openId.set(importId);
+    this.sendToBluecoins.set(false);
     this.filter.set('all');
     this.offset.set(0);
     this.commitKey = crypto.randomUUID();
@@ -232,13 +258,14 @@ export class Integrations {
 
   protected commit(detail: ImportDetail): Promise<void> {
     return this.run(async () => {
-      const done = await this.api.commit(detail.import.id, this.commitKey);
+      const sends = detail.bluecoins !== null && this.sendToBluecoins();
+      const done = await this.api.commit(detail.import.id, this.commitKey, sends);
       this.filter.set('all');
       this.offset.set(0);
       this.accounts.reload();
       this.categories.reload();
       const count = Number(done.import.importedCount);
-      return `${count} ${count === 1 ? 'movimiento importado' : 'movimientos importados'}. Ya están en tus cuentas.`;
+      return `${count} ${count === 1 ? 'movimiento importado' : 'movimientos importados'}. Ya están en tus cuentas.${sends ? ' Los que van a tu celular saldrán en unos minutos.' : ''}`;
     });
   }
 

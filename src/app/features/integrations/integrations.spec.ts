@@ -13,7 +13,7 @@ const BASE = `/api/v1/workspaces/${TEST_WORKSPACE.id}`;
 const DETAIL: ImportDetail = {
   import: {
     id: 'i-1', fileName: 'transactions_list.csv', format: 'bluecoins', status: 'review', recordCount: 3, importedCount: 0, createdAt: '2026-10-13T10:00:00Z',
-    committedAt: null,
+    committedAt: null, sendsToBluecoins: false,
   },
   counts: { ready: 1, pending: 1, duplicates: 1, excluded: 0, invalid: 0, imported: 0 },
   accounts: [
@@ -32,6 +32,7 @@ const DETAIL: ImportDetail = {
     },
   ],
   matchingRecords: 2,
+  bluecoins: null,
 };
 
 describe('Integrations', () => {
@@ -117,5 +118,41 @@ describe('Integrations', () => {
     expect(element.querySelector('[aria-label="Categoría de Almuerzo"]')).not.toBeNull();
     expect(element.textContent).toContain('La cuenta «Vieja» no existe o está archivada.');
     expect(element.textContent).toContain('Corrige en el Excel las filas');
+    expect(element.querySelector('[role="switch"]')).toBeNull();
+  });
+
+  it('sends an import to Bluecoins only when asked, after saying what goes and what does not', async () => {
+    const template: ImportDetail = {
+      ...DETAIL,
+      import: { ...DETAIL.import, format: 'template' },
+      counts: { ...DETAIL.counts, ready: 4, pending: 0, duplicates: 0 },
+      bluecoins: { sent: 2, later: 0, kept: [{ reason: 'needsAccount', count: 2, lines: [4, 9] }] },
+    };
+    http.expectOne(`${BASE}/imports`).flush([template.import]);
+    http.expectOne(`${BASE}/categorization-rules`).flush([]);
+    http.expectOne(`${BASE}/accounts`).flush([]);
+    http.expectOne(`${BASE}/categories`).flush([]);
+    http.expectOne(`${BASE}/bluecoins/connection`).flush({ isAvailable: false });
+    await fixture.whenStable();
+    (Array.from(element.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Revisar') as HTMLButtonElement).click();
+    TestBed.tick();
+    http.expectOne(`${BASE}/imports/i-1?offset=0`).flush(template);
+    await fixture.whenStable();
+
+    const option = element.querySelector('[role="switch"]') as HTMLButtonElement;
+    expect(option.getAttribute('aria-checked')).toBe('false');
+    expect(option.textContent).toContain('2 aparecerán en tu celular');
+    expect(element.textContent).toContain('2 no se envían: su cuenta no está entre las de Bluecoins (líneas 4 y 9).');
+
+    option.click();
+    await fixture.whenStable();
+    (Array.from(element.querySelectorAll('button')).find((button) => button.textContent?.includes('Importar 4 movimientos')) as HTMLButtonElement).click();
+    const sent = http.expectOne((request) => request.url.endsWith('/imports/i-1/commit?sendToBluecoins=true'));
+    sent.flush({ ...template, import: { ...template.import, status: 'committed', importedCount: 4, sendsToBluecoins: true }, bluecoins: null });
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(element.querySelector('[role="status"]')?.textContent).toContain('4 movimientos importados');
+    });
+    http.match(() => true);
   });
 });

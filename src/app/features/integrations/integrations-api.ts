@@ -1,7 +1,7 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { BluecoinsConnection, BluecoinsMatches, CategorizationRule, ImportDetail, ImportRecordState, MapBluecoinsRequest, NewAccountType } from '../../core/api/api-types';
+import { BluecoinsConnection, BluecoinsMatches, BluecoinsOutgoing, CategorizationRule, ImportDetail, ImportRecordState, MapBluecoinsRequest, NewAccountType } from '../../core/api/api-types';
 import { IDEMPOTENCY_KEY } from '../../core/http/api-interceptors';
 import { WorkspaceStore } from '../../core/workspace/workspace-store';
 
@@ -24,6 +24,14 @@ export const STATE_LOOK: Readonly<Record<ImportRecordState, { label: string; ton
   excluded: { label: 'Excluido', tone: 'none' },
   invalid: { label: 'No se pudo leer', tone: 'over' },
   imported: { label: 'Importado', tone: 'ok' },
+};
+
+/** Why a movement registered here does not go to Bluecoins. */
+export const NOT_SENT: Readonly<Record<Exclude<BluecoinsOutgoing['state'], 'waiting' | 'sent'>, string>> = {
+  needsAccount: 'su cuenta no está entre las de Bluecoins',
+  needsCategory: 'su categoría no está entre las de Bluecoins',
+  otherCurrency: 'no está en la moneda principal de Bluecoins',
+  usedElsewhere: 'se usa en otra sección, como una meta, o tiene comisión',
 };
 
 export const NEW_ACCOUNT_TYPES: readonly { value: NewAccountType; label: string }[] = [
@@ -89,9 +97,9 @@ export class IntegrationsApi {
   }
 
   /** `key` makes the request safe to repeat: a second click does not import twice. */
-  commit(importId: string, key: string): Promise<ImportDetail> {
+  commit(importId: string, key: string, sendToBluecoins: boolean): Promise<ImportDetail> {
     return firstValueFrom(
-      this.http.post<ImportDetail>(`${this.base()}/imports/${importId}/commit`, null, { context: new HttpContext().set(IDEMPOTENCY_KEY, key) }),
+      this.http.post<ImportDetail>(`${this.base()}/imports/${importId}/commit?sendToBluecoins=${sendToBluecoins}`, null, { context: new HttpContext().set(IDEMPOTENCY_KEY, key) }),
     );
   }
 

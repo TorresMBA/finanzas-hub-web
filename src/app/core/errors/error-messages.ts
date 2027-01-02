@@ -221,6 +221,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'imports.record_not_found': 'Esa línea ya no está en la importación.',
   'imports.already_committed': 'Esta importación ya se confirmó y no se puede cambiar.',
   'imports.unresolved': 'Todavía hay movimientos sin cuenta o sin categoría. Resuélvelos o exclúyelos.',
+  'imports.sending_template_only': 'Solo lo que llega en la plantilla se puede enviar también a Bluecoins.',
+  'imports.sending_off': 'El envío a Bluecoins está apagado. Enciéndelo o importa sin enviar.',
   'imports.nothing_to_import': 'No hay nada nuevo que importar en este archivo.',
   'imports.record_rejected': 'Un movimiento del archivo no se pudo registrar, por ejemplo por ir a una cuenta archivada. Revisa las cuentas elegidas.',
   'bluecoins.folder_invalid': 'Eso no es el enlace de una carpeta de Google Drive. Ábrela en el navegador y copia la dirección.',

@@ -24,7 +24,7 @@
       <header class="review-head">
         <div>
           <h2 id="review-title">{{ data.import.fileName }}</h2>
-          <span class="lead">{{ formatLabel[data.import.format] }} · {{ data.import.recordCount }} líneas · {{ day(data.import.createdAt) }}</span>
+          <span class="lead">{{ formatLabel[data.import.format] }} · {{ data.import.recordCount }} líneas · {{ day(data.import.createdAt) }}{{ data.import.sendsToBluecoins ? ' · también a Bluecoins' : '' }}</span>
         </div>
         @if (isOpen()) {
           <div class="actions">
@@ -62,6 +62,13 @@
             Corrige en el Excel las filas que no se pudieron leer y vuelve a subirlo: lo que ya importaste no entra dos veces.
           }
         </p>
+        @if (data.bluecoins; as sending) {
+          <app-switch title="Enviar también a Bluecoins" [description]="sendingHint()" [disabled]="busy() || (+sending.sent === 0 && +sending.later === 0)"
+            [(checked)]="sendToBluecoins" />
+          @for (kept of sending.kept; track kept.reason) {
+            <p class="lead">{{ keptText(kept) }}</p>
+          }
+        }
       }
     </section>
 

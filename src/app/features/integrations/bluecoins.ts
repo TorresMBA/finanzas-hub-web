@@ -21,7 +21,7 @@ import { ErrorState } from '../../shared/ui/error-state';
 import { MoneyPipe } from '../../shared/ui/money';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { Switch } from '../../shared/ui/switch';
-import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES } from './integrations-api';
+import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES, NOT_SENT } from './integrations-api';
 
 const POLL_MS = 5_000;
 
@@ -67,10 +67,10 @@ const WRITE_NOTE: Readonly<Partial<Record<NonNullable<BluecoinsConnection['lastW
 const OUTGOING: Readonly<Record<BluecoinsOutgoing['state'], string>> = {
   waiting: 'Sale con el próximo envío',
   sent: 'Enviado. Abre Bluecoins para verlo',
-  needsAccount: 'No se envía: su cuenta no está entre las de Bluecoins',
-  needsCategory: 'No se envía: su categoría no está entre las de Bluecoins',
-  otherCurrency: 'No se envía: no está en la moneda principal de Bluecoins',
-  usedElsewhere: 'No se envía: se usa en otra sección, como una meta, o tiene comisión',
+  needsAccount: `No se envía: ${NOT_SENT.needsAccount}`,
+  needsCategory: `No se envía: ${NOT_SENT.needsCategory}`,
+  otherCurrency: `No se envía: ${NOT_SENT.otherCurrency}`,
+  usedElsewhere: `No se envía: ${NOT_SENT.usedElsewhere}`,
 };
 
 /**

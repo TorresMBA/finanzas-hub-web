@@ -3030,9 +3030,16 @@ export interface components {
             records: components["schemas"]["ImportRecordResponse"][];
             /** Format: int32 */
             matchingRecords: number | string;
+            bluecoins: null | components["schemas"]["ImportSendingResponse"];
         };
         /** @enum {unknown} */
         ImportFormat: "csv" | "bluecoins" | "ofx" | "xlsx" | "template";
+        ImportKeptResponse: {
+            reason: components["schemas"]["BluecoinsOutgoingState"];
+            /** Format: int32 */
+            count: number | string;
+            lines: (number | string)[];
+        };
         /** @enum {unknown} */
         ImportKind: "income" | "expense" | "transfer" | "openingBalance";
         ImportRecordResponse: {
@@ -3058,6 +3065,13 @@ export interface components {
         };
         /** @enum {unknown} */
         ImportRecordState: "invalid" | "duplicate" | "excluded" | "needsAccount" | "currencyMismatch" | "needsCategory" | "ready" | "imported";
+        ImportSendingResponse: {
+            /** Format: int32 */
+            sent: number | string;
+            /** Format: int32 */
+            later: number | string;
+            kept: components["schemas"]["ImportKeptResponse"][];
+        };
         /** @enum {unknown} */
         ImportStatus: "review" | "committed";
         ImportSummaryResponse: {
@@ -3074,6 +3088,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             committedAt: null | string;
+            sendsToBluecoins: boolean;
         };
         InvestmentSummaryResponse: {
             baseCurrency: null | string;
@@ -10137,7 +10152,9 @@ export interface operations {
     };
     CommitImport: {
         parameters: {
-            query?: never;
+            query?: {
+                sendToBluecoins?: boolean;
+            };
             header?: {
                 "Idempotency-Key"?: string;
             };
