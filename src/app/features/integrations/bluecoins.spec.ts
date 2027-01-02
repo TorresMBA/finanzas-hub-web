@@ -163,6 +163,27 @@ describe('Bluecoins', () => {
     expect(element.querySelector<HTMLAnchorElement>('a[download]')!.getAttribute('href')).toBe(`${URL}/originals/c-1`);
   });
 
+  it('keeps what it shows while it asks how the synchronisation goes', async () => {
+    const writing = { ...STARTED, isWriting: true };
+    http.expectOne(URL).flush(writing);
+    await settle();
+    const item = { operationId: 'o-1', occurredOn: '2026-12-31', description: 'Mercado', amount: 20, currency: 'PEN', state: 'waiting' };
+    http.expectOne(`${URL}/outgoing`).flush([item]);
+    http.expectOne(`${URL}/originals`).flush([]);
+    await settle();
+    expect(element.textContent).toContain('Ver lo que va a tu celular (1)');
+
+    await click('Sincronizar ahora');
+    http.expectOne(`${URL}/sync`).flush({ ...writing, isRequested: true });
+    await settle();
+    const again = http.expectOne(`${URL}/outgoing`);
+    expect(element.textContent).toContain('Ver lo que va a tu celular (1)');
+    again.flush([]);
+    http.expectOne(`${URL}/originals`).flush([]);
+    await settle();
+    expect(element.textContent).toContain('Tu celular ya tiene todo');
+  });
+
   it('takes away more than usual only after accepting that number', async () => {
     http.expectOne(URL).flush({ ...STARTED, lastCheck: 'needsConfirmation' });
     await settle();

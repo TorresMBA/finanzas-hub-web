@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import {
   Account,
   BluecoinsAccount,
@@ -21,9 +21,12 @@ import { ErrorState } from '../../shared/ui/error-state';
 import { MoneyPipe } from '../../shared/ui/money';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { Switch } from '../../shared/ui/switch';
-import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES } from './integrations-api';
+import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES, NOT_SENT } from './integrations-api';
 
-const POLL_MS = 5_000;
+const POLL_MS = 3_000;
+
+/** Writing in the phone's copy comes after the synchronisation ends, so it keeps looking a little longer. */
+const LOOKS_AFTER = 5;
 
 /** What the last look at the folder found, when there is something to say. A problem asks for the person. */
 const CHECK_NOTE: Readonly<Partial<Record<NonNullable<BluecoinsConnection['lastCheck']>, { text: string; isProblem: boolean }>>> = {
@@ -67,10 +70,10 @@ const WRITE_NOTE: Readonly<Partial<Record<NonNullable<BluecoinsConnection['lastW
 const OUTGOING: Readonly<Record<BluecoinsOutgoing['state'], string>> = {
   waiting: 'Sale con el próximo envío',
   sent: 'Enviado. Abre Bluecoins para verlo',
-  needsAccount: 'No se envía: su cuenta no está entre las de Bluecoins',
-  needsCategory: 'No se envía: su categoría no está entre las de Bluecoins',
-  otherCurrency: 'No se envía: no está en la moneda principal de Bluecoins',
-  usedElsewhere: 'No se envía: se usa en otra sección, como una meta, o tiene comisión',
+  needsAccount: `No se envía: ${NOT_SENT.needsAccount}`,
+  needsCategory: `No se envía: ${NOT_SENT.needsCategory}`,
+  otherCurrency: `No se envía: ${NOT_SENT.otherCurrency}`,
+  usedElsewhere: `No se envía: ${NOT_SENT.usedElsewhere}`,
 };
 
 /**
@@ -119,6 +122,12 @@ export class Bluecoins {
   });
 
   /** What was registered here and the phone does not have yet, and the copies kept from before writing. */
+  private readonly writingUrl = computed(() => {
+    const state = valueOf(this.connection);
+    return state?.isEnabled && state.isWriting ? this.api.bluecoinsUrl() : undefined;
+  });
+
+  // They depend on the address and not on the connection: each look at it would empty them and draw them again.
   protected readonly outgoing = httpResource<BluecoinsOutgoing[]>(() => this.whileWriting('outgoing'));
   protected readonly originals = httpResource<BluecoinsOriginal[]>(() => this.whileWriting('originals'));
   protected readonly outgoingText = OUTGOING;
@@ -207,11 +216,24 @@ export class Bluecoins {
   constructor() {
     // What the background does is seen by asking: every few seconds while it was asked for, and with each notice.
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let looks = 0;
     effect(() => {
+      const state = valueOf(this.connection);
       clearTimeout(timer);
-      if (valueOf(this.connection)?.isRequested) {
+      if (!state) {
+        return;
+      }
+
+      looks = state.isRequested ? LOOKS_AFTER : looks - 1;
+      if (looks > 0) {
         timer = setTimeout(() => this.connection.reload(), POLL_MS);
       }
+
+      // What was there stays on screen while they are asked for again.
+      untracked(() => {
+        this.outgoing.reload();
+        this.originals.reload();
+      });
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(timer));
     effect(() => {
@@ -385,8 +407,8 @@ export class Bluecoins {
   }
 
   private whileWriting(list: string): string | undefined {
-    const state = valueOf(this.connection);
-    return state?.isEnabled && state.isWriting ? `${this.api.bluecoinsUrl()}/${list}` : undefined;
+    const url = this.writingUrl();
+    return url ? `${url}/${list}` : undefined;
   }
 
   /** Does something that answers with how the connection is now. */

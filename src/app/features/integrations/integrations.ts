@@ -8,6 +8,7 @@ import {
   ImportAccountMapping,
   ImportCategoryMapping,
   ImportDetail,
+  ImportKept,
   ImportRecord,
   ImportSummary,
   NewAccountType,
@@ -20,21 +21,22 @@ import { Icon } from '../../shared/ui/icon';
 import { MoneyPipe } from '../../shared/ui/money';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Skeleton } from '../../shared/ui/skeleton';
+import { Switch } from '../../shared/ui/switch';
 import { Bluecoins } from './bluecoins';
-import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES, RecordFilter, STATE_LOOK } from './integrations-api';
+import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES, NOT_SENT, RecordFilter, STATE_LOOK } from './integrations-api';
 import { isManagedAccount } from '../../core/api/managed-accounts';
 
-const FORMAT_LABEL: Readonly<Record<ImportSummary['format'], string>> = { csv: 'CSV de banco', bluecoins: 'Bluecoins', ofx: 'OFX', xlsx: 'Excel de banco' };
+const FORMAT_LABEL: Readonly<Record<ImportSummary['format'], string>> = { csv: 'CSV de banco', bluecoins: 'Bluecoins', ofx: 'OFX', xlsx: 'Excel de banco', template: 'Plantilla' };
 const PAGE = 100;
 
 /**
- * Brings movements from a file into the person's own accounts: a bank statement (CSV or OFX) or the export
- * of the Bluecoins app. The file is read first and nothing enters the ledger until the person confirms: they
+ * Brings movements from a file into the person's own accounts: the template of this application, a bank
+ * statement (CSV, Excel or OFX) or the export of the Bluecoins app. The file is read first and nothing enters the ledger until the person confirms: they
  * see what is new, what they already had and what could not be read, and decide where each thing goes.
  */
 @Component({
   selector: 'app-integrations',
-  imports: [Bluecoins, EmptyState, ErrorState, Icon, MoneyPipe, PageHeader, Skeleton],
+  imports: [Bluecoins, EmptyState, ErrorState, Icon, MoneyPipe, PageHeader, Skeleton, Switch],
   templateUrl: './integrations.html',
   styleUrl: './integrations.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,7 +67,19 @@ export class Integrations {
   protected readonly failure = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
+  /** Asked for with each import: sending is never taken for granted. */
+  protected readonly sendToBluecoins = computed(() => this.canSend() && (this.sendingChoice() ?? true));
+  protected readonly canSend = computed(() => {
+    const sending = this.detail.hasValue() ? this.detail.value().bluecoins : null;
+    return Number(sending?.sent ?? 0) + Number(sending?.later ?? 0) > 0;
+  });
+
+  /** What the person said about this import; until then, what can go to the phone goes. */
+  protected readonly sendingChoice = signal<boolean | null>(null);
+  /** "Deshacer importación" was pressed: it asks once more, inline. */
+  protected readonly confirmingUndo = signal(false);
   private commitKey = crypto.randomUUID();
+  private undoKey = crypto.randomUUID();
 
   /** Where a statement can go: the accounts in use, except the funds of goals, which only their goal moves. */
   protected readonly usableAccounts = computed(() => (valueOf(this.accounts) ?? []).filter((account) => !account.isArchived && !isManagedAccount(account.type)));
@@ -98,6 +112,27 @@ export class Integrations {
     };
   });
 
+  /** What the option of sending would do with the import on screen, as a sentence. */
+  protected readonly sendingHint = computed(() => {
+    const sending = this.detail.value()?.bluecoins;
+    const [sent, later] = [Number(sending?.sent ?? 0), Number(sending?.later ?? 0)];
+    if (sent + later === 0) {
+      return 'Ninguno de estos movimientos puede ir a tu celular.';
+    }
+
+    const now = `${sent} ${sent === 1 ? 'aparecerá' : 'aparecerán'} en tu celular en unos minutos.`;
+    const then = `${later} de fecha futura ${later === 1 ? 'irá cuando llegue su día' : 'irán cuando llegue su día'}.`;
+    return `${[sent > 0 ? now : '', later > 0 ? then : ''].filter(Boolean).join(' ')} Una vez enviados, se corrigen allí.`;
+  });
+
+  /** "2 no se envían: su cuenta no está entre las de Bluecoins (líneas 4 y 9)". */
+  protected keptText(kept: ImportKept): string {
+    const count = Number(kept.count);
+    const lines = new Intl.ListFormat('es', { type: 'conjunction' }).format([...kept.lines.map(String), ...(count > kept.lines.length ? ['otras'] : [])]);
+    const reason = NOT_SENT[kept.reason as keyof typeof NOT_SENT];
+    return `${count} no se ${count === 1 ? 'envía' : 'envían'}: ${reason} (${count === 1 ? 'línea' : 'líneas'} ${lines}).`;
+  }
+
   /** The filters of the review, each with how many lines it has; an empty one is not offered. */
   protected readonly filters = computed(() => {
     if (!this.detail.hasValue()) {
@@ -117,6 +152,8 @@ export class Integrations {
     return [{ value: 'all' as RecordFilter, label: 'Todos', count: Number(this.detail.value()!.import.recordCount) }, ...all.filter((option) => option.count > 0 || option.value === this.filter())];
   });
 
+  protected readonly isTemplate = computed(() => this.detail.value()?.import.format === 'template');
+  protected readonly templateUrl = computed(() => this.api.templateUrl());
   protected readonly isOpen = computed(() => this.detail.value()?.import.status === 'review');
   protected readonly hasPrevious = computed(() => this.offset() > 0);
   protected readonly hasNext = computed(() => this.offset() + PAGE < Number(this.detail.value()?.matchingRecords ?? 0));
@@ -179,6 +216,9 @@ export class Integrations {
 
   protected open(importId: string): void {
     this.openId.set(importId);
+    this.sendingChoice.set(null);
+    this.confirmingUndo.set(false);
+    this.undoKey = crypto.randomUUID();
     this.filter.set('all');
     this.offset.set(0);
     this.commitKey = crypto.randomUUID();
@@ -230,14 +270,24 @@ export class Integrations {
 
   protected commit(detail: ImportDetail): Promise<void> {
     return this.run(async () => {
-      const done = await this.api.commit(detail.import.id, this.commitKey);
+      const sends = this.sendToBluecoins();
+      const done = await this.api.commit(detail.import.id, this.commitKey, sends);
       this.filter.set('all');
       this.offset.set(0);
       this.accounts.reload();
       this.categories.reload();
       const count = Number(done.import.importedCount);
-      return `${count} ${count === 1 ? 'movimiento importado' : 'movimientos importados'}. Ya están en tus cuentas.`;
+      return `${count} ${count === 1 ? 'movimiento importado' : 'movimientos importados'}. Ya están en tus cuentas.${this.phoneText(detail, sends)}`;
     });
+  }
+
+  /** Whether they go to the phone is said also when they do not, if it could have been asked for. */
+  private phoneText(detail: ImportDetail, sends: boolean): string {
+    if (sends) {
+      return ' Los que van a tu celular saldrán en unos minutos.';
+    }
+
+    return detail.bluecoins === null ? '' : ' No se envían a Bluecoins.';
   }
 
   protected reapplyRules(detail: ImportDetail): Promise<void> {
@@ -249,6 +299,17 @@ export class Integrations {
       }
       const lines = classified === 1 ? 'línea tomó' : 'líneas tomaron';
       return `${classified} ${lines} una categoría de tus reglas.`;
+    });
+  }
+
+  protected undoImport(detail: ImportDetail): Promise<void> {
+    this.confirmingUndo.set(false);
+    return this.run(async () => {
+      await this.api.undo(detail.import.id, this.undoKey);
+      this.filter.set('all');
+      this.offset.set(0);
+      const count = Number(detail.undo?.movements ?? 0);
+      return `Importación deshecha: ${count} ${count === 1 ? 'movimiento anulado' : 'movimientos anulados'}. Puedes volver a subir el archivo.`;
     });
   }
 
