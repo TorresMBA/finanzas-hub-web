@@ -86,4 +86,36 @@ describe('Integrations', () => {
     expect(lines[1]).toContain('Ya registrado');
     expect(lines[1]).toContain('Incluir');
   });
+
+  it('offers the template, and a filled one only asks for the category a row does not have', async () => {
+    const template: ImportDetail = {
+      ...DETAIL,
+      import: { ...DETAIL.import, fileName: 'plantilla.xlsx', format: 'template' },
+      counts: { ...DETAIL.counts, duplicates: 0, invalid: 1 },
+      records: [
+        { ...DETAIL.records[0], state: 'needsCategory', sourceCategory: '' },
+        { ...DETAIL.records[1], state: 'invalid', isDuplicate: false, error: 'La cuenta «Vieja» no existe o está archivada.' },
+      ],
+    };
+    http.expectOne(`${BASE}/imports`).flush([template.import]);
+    http.expectOne(`${BASE}/categorization-rules`).flush([]);
+    http.expectOne(`${BASE}/accounts`).flush([]);
+    http.expectOne(`${BASE}/categories`).flush([{ id: 'c-food', name: 'Comida', kind: 'expense', isArchived: false, subcategories: [] }]);
+    http.expectOne(`${BASE}/bluecoins/connection`).flush({ isAvailable: false });
+    await fixture.whenStable();
+
+    const download = Array.from(element.querySelectorAll('a')).find((link) => link.textContent?.includes('Descargar plantilla'));
+    expect(download?.getAttribute('href')).toBe(`${BASE}/imports/template`);
+
+    (Array.from(element.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Revisar') as HTMLButtonElement).click();
+    TestBed.tick();
+    http.expectOne(`${BASE}/imports/i-1?offset=0`).flush(template);
+    await fixture.whenStable();
+
+    expect(element.querySelector('[aria-label="Cuentas del archivo"]')).toBeNull();
+    expect(element.querySelector('[aria-label="Categorías del archivo"]')).toBeNull();
+    expect(element.querySelector('[aria-label="Categoría de Almuerzo"]')).not.toBeNull();
+    expect(element.textContent).toContain('La cuenta «Vieja» no existe o está archivada.');
+    expect(element.textContent).toContain('Corrige en el Excel las filas');
+  });
 });

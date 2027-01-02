@@ -208,7 +208,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'ledger.transaction.voided': 'Un movimiento anulado no se puede cambiar.',
   'ledger.transaction.owned_by_module': 'Este movimiento lo creó otra sección de la aplicación y se cambia desde allí.',
   'ledger.transaction.void_reason_invalid': 'El motivo admite hasta 200 caracteres.',
-  'imports.format_not_recognized': 'No reconocemos el archivo. Sube un extracto OFX, una exportación de Bluecoins o una tabla CSV con fecha, descripción y monto.',
+  'imports.format_not_recognized': 'No reconocemos el archivo. Sube la plantilla, un extracto OFX, una exportación de Bluecoins o una tabla CSV con fecha, descripción y monto.',
   'imports.file_size_invalid': 'El archivo está vacío o pasa de 10 MB.',
   'imports.row_count_invalid': 'El archivo debe tener entre 1 y 10 000 movimientos. Divide uno más largo por año.',
   'imports.account_required': 'Elige la cuenta a la que pertenece este extracto.',

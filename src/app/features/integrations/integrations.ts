@@ -24,12 +24,12 @@ import { Bluecoins } from './bluecoins';
 import { CategoryOption, IntegrationsApi, NEW_ACCOUNT_TYPES, RecordFilter, STATE_LOOK } from './integrations-api';
 import { isManagedAccount } from '../../core/api/managed-accounts';
 
-const FORMAT_LABEL: Readonly<Record<ImportSummary['format'], string>> = { csv: 'CSV de banco', bluecoins: 'Bluecoins', ofx: 'OFX', xlsx: 'Excel de banco' };
+const FORMAT_LABEL: Readonly<Record<ImportSummary['format'], string>> = { csv: 'CSV de banco', bluecoins: 'Bluecoins', ofx: 'OFX', xlsx: 'Excel de banco', template: 'Plantilla' };
 const PAGE = 100;
 
 /**
- * Brings movements from a file into the person's own accounts: a bank statement (CSV or OFX) or the export
- * of the Bluecoins app. The file is read first and nothing enters the ledger until the person confirms: they
+ * Brings movements from a file into the person's own accounts: the template of this application, a bank
+ * statement (CSV, Excel or OFX) or the export of the Bluecoins app. The file is read first and nothing enters the ledger until the person confirms: they
  * see what is new, what they already had and what could not be read, and decide where each thing goes.
  */
 @Component({
@@ -117,6 +117,8 @@ export class Integrations {
     return [{ value: 'all' as RecordFilter, label: 'Todos', count: Number(this.detail.value()!.import.recordCount) }, ...all.filter((option) => option.count > 0 || option.value === this.filter())];
   });
 
+  protected readonly isTemplate = computed(() => this.detail.value()?.import.format === 'template');
+  protected readonly templateUrl = computed(() => this.api.templateUrl());
   protected readonly isOpen = computed(() => this.detail.value()?.import.status === 'review');
   protected readonly hasPrevious = computed(() => this.offset() > 0);
   protected readonly hasNext = computed(() => this.offset() + PAGE < Number(this.detail.value()?.matchingRecords ?? 0));

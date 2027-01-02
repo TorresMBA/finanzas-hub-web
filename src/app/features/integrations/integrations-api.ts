@@ -43,6 +43,8 @@ export class IntegrationsApi {
 
   /** Undefined until a workspace is selected, which is how a resource knows to wait. */
   readonly importsUrl = computed(() => (this.ready() ? `${this.base()}/imports` : undefined));
+  /** Made when it is downloaded, with the accounts and categories of that moment. */
+  readonly templateUrl = computed(() => (this.ready() ? `${this.base()}/imports/template` : null));
   readonly rulesUrl = computed(() => (this.ready() ? `${this.base()}/categorization-rules` : undefined));
   readonly accountsUrl = computed(() => (this.ready() ? `${this.base()}/accounts` : undefined));
   readonly categoriesUrl = computed(() => (this.ready() ? `${this.base()}/categories` : undefined));

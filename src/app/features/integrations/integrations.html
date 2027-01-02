@@ -1,7 +1,7 @@
 <app-page-header
   eyebrow="Sistema"
   title="Integraciones"
-  subtitle="Importa movimientos desde un archivo de tu banco o desde la app Bluecoins. Nada entra a tus cuentas hasta que lo confirmes."
+  subtitle="Importa movimientos desde una plantilla de Excel, un archivo de tu banco o la app Bluecoins. Nada entra a tus cuentas hasta que lo confirmes."
 />
 
 @if (failure(); as text) {
@@ -54,15 +54,19 @@
           @if (counts.pending > 0) {
             Hay {{ counts.pending }} {{ counts.pending === 1 ? 'movimiento' : 'movimientos' }} sin cuenta o sin categoría: elígelas abajo o exclúyelos.
           } @else if (counts.ready === 0) {
-            No hay nada nuevo que importar: tus cuentas ya tienen estos movimientos.
+            {{ counts.duplicates > 0 ? 'No hay nada nuevo que importar: tus cuentas ya tienen estos movimientos.' : 'No hay nada que importar en este archivo.' }}
           } @else {
             Todo listo. Lo que ya tenías registrado (misma cuenta, día y monto) queda fuera; inclúyelo si es otro movimiento.
+          }
+          @if (isTemplate() && counts.invalid > 0) {
+            Corrige en el Excel las filas que no se pudieron leer y vuelve a subirlo: lo que ya importaste no entra dos veces.
           }
         </p>
       }
     </section>
 
-    @if (isOpen() && (data.accounts.length > 1 || !data.accounts[0]?.accountId)) {
+    <!-- The template names accounts the person already has: there is nothing to match. -->
+    @if (isOpen() && !isTemplate() && (data.accounts.length > 1 || !data.accounts[0]?.accountId)) {
       <section class="card panel" aria-labelledby="accounts-title">
         <h3 id="accounts-title">Cuentas del archivo</h3>
         <ul class="rows" aria-label="Cuentas del archivo">
@@ -90,7 +94,7 @@
       </section>
     }
 
-    @if (isOpen() && data.categories.length > 0) {
+    @if (isOpen() && !isTemplate() && data.categories.length > 0) {
       <section class="card panel" aria-labelledby="categories-title">
         <h3 id="categories-title">Categorías del archivo</h3>
         <ul class="rows" aria-label="Categorías del archivo">
@@ -189,22 +193,28 @@
 
       <!-- Upload: the file is read and waits for review. -->
       <section class="card panel upload" aria-labelledby="upload-title">
-        <h2 id="upload-title">Importar un archivo</h2>
+        <header>
+          <h2 id="upload-title">Importar un archivo</h2>
+          <a class="button button--small" [href]="templateUrl()" download><app-icon name="download" [size]="17" />Descargar plantilla</a>
+        </header>
+        <p class="lead">
+          La plantilla es un Excel con tus cuentas y categorías en listas desplegables: llenas una fila por movimiento y la subes aquí. Si creas una cuenta o una categoría, descárgala otra vez.
+        </p>
         <label class="drop" [class.has-file]="file()">
           <app-icon name="upload_file" [size]="28" />
           <span>{{ file()?.name ?? 'Elige un archivo CSV, Excel u OFX' }}</span>
-          <span class="lead">Hasta 10 MB. Lo reconocemos solos: extracto de banco (CSV, Excel u OFX) o exportación de Bluecoins.</span>
+          <span class="lead">Hasta 10 MB. Lo reconocemos solos: la plantilla, un extracto de banco (CSV, Excel u OFX) o una exportación de Bluecoins.</span>
           <input type="file" accept=".csv,.txt,.ofx,.qfx,.xlsx" aria-label="Archivo" (change)="chooseFile($event)" />
         </label>
         <label class="field">
           <span>Cuenta del extracto</span>
           <select class="input" [value]="accountId()" (change)="accountId.set($any($event.target).value)">
-            <option value="">Ninguna (archivo de Bluecoins)</option>
+            <option value="">Ninguna (plantilla o Bluecoins)</option>
             @for (account of usableAccounts(); track account.id) {
               <option [value]="account.id">{{ account.name }} · {{ account.currency }}</option>
             }
           </select>
-          <span class="lead">Solo para el archivo de un banco. Bluecoins trae sus propias cuentas y categorías: luego eliges a cuáles tuyas corresponden o las creamos.</span>
+          <span class="lead">Solo para el archivo de un banco. La plantilla ya dice la cuenta de cada movimiento. Bluecoins trae sus propias cuentas y categorías: luego eliges a cuáles tuyas corresponden o las creamos.</span>
         </label>
         <button type="button" class="button button--primary" [disabled]="!file() || busy()" (click)="upload()"><app-icon name="upload" [size]="18" />Leer archivo</button>
       </section>
@@ -216,7 +226,7 @@
         } @else if (imports.error()) {
           <app-error-state title="No se pudieron cargar tus importaciones" (retry)="imports.reload()" />
         } @else if ((imports.value() ?? []).length === 0) {
-          <app-empty-state icon="sync_alt" title="Todavía no importaste nada" message="Sube el extracto de tu banco o tu exportación de Bluecoins para traer tus movimientos sin escribirlos uno por uno." />
+          <app-empty-state icon="sync_alt" title="Todavía no importaste nada" message="Sube la plantilla, el extracto de tu banco o tu exportación de Bluecoins para traer tus movimientos sin escribirlos uno por uno." />
         } @else {
           <ul class="rows" aria-label="Importaciones">
             @for (item of imports.value(); track item.id) {
