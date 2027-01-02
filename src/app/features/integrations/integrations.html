@@ -53,8 +53,8 @@
       </ul>
       @if (isOpen()) {
         @if (data.bluecoins; as sending) {
-          <app-switch title="Enviar esta importación también a Bluecoins" [description]="sendingHint()" [disabled]="busy() || (+sending.sent === 0 && +sending.later === 0)"
-            [(checked)]="sendToBluecoins" />
+          <app-switch title="Enviar esta importación también a Bluecoins" [description]="sendingHint()" [disabled]="busy() || !canSend()"
+            [checked]="sendToBluecoins()" (checkedChange)="sendingChoice.set($event)" />
           @for (kept of sending.kept; track kept.reason) {
             <p class="lead">{{ keptText(kept) }}</p>
           }

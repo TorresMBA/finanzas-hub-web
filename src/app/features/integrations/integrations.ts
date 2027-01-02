@@ -68,7 +68,14 @@ export class Integrations {
   protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
   /** Asked for with each import: sending is never taken for granted. */
-  protected readonly sendToBluecoins = signal(false);
+  protected readonly sendToBluecoins = computed(() => this.canSend() && (this.sendingChoice() ?? true));
+  protected readonly canSend = computed(() => {
+    const sending = this.detail.hasValue() ? this.detail.value().bluecoins : null;
+    return Number(sending?.sent ?? 0) + Number(sending?.later ?? 0) > 0;
+  });
+
+  /** What the person said about this import; until then, what can go to the phone goes. */
+  protected readonly sendingChoice = signal<boolean | null>(null);
   /** "Deshacer importación" was pressed: it asks once more, inline. */
   protected readonly confirmingUndo = signal(false);
   private commitKey = crypto.randomUUID();
@@ -209,7 +216,7 @@ export class Integrations {
 
   protected open(importId: string): void {
     this.openId.set(importId);
-    this.sendToBluecoins.set(false);
+    this.sendingChoice.set(null);
     this.confirmingUndo.set(false);
     this.undoKey = crypto.randomUUID();
     this.filter.set('all');
@@ -263,7 +270,7 @@ export class Integrations {
 
   protected commit(detail: ImportDetail): Promise<void> {
     return this.run(async () => {
-      const sends = detail.bluecoins !== null && this.sendToBluecoins();
+      const sends = this.sendToBluecoins();
       const done = await this.api.commit(detail.import.id, this.commitKey, sends);
       this.filter.set('all');
       this.offset.set(0);

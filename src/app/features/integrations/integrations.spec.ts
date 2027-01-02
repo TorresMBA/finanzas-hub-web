@@ -156,7 +156,7 @@ describe('Integrations', () => {
     expect(button('Deshacer importación')).toBeUndefined();
   });
 
-  it('sends an import to Bluecoins only when asked, after saying what goes and what does not', async () => {
+  it('sends an import to Bluecoins unless told not to, after saying what goes and what does not', async () => {
     const template: ImportDetail = {
       ...DETAIL,
       import: { ...DETAIL.import, format: 'template' },
@@ -175,10 +175,13 @@ describe('Integrations', () => {
     await fixture.whenStable();
 
     const option = element.querySelector('[role="switch"]') as HTMLButtonElement;
-    expect(option.getAttribute('aria-checked')).toBe('false');
+    expect(option.getAttribute('aria-checked')).toBe('true');
     expect(option.textContent).toContain('2 aparecerán en tu celular');
     expect(element.textContent).toContain('2 no se envían: su cuenta no está entre las de Bluecoins (líneas 4 y 9).');
 
+    option.click();
+    await fixture.whenStable();
+    expect(option.getAttribute('aria-checked')).toBe('false');
     option.click();
     await fixture.whenStable();
     (Array.from(element.querySelectorAll('button')).find((button) => button.textContent?.includes('Importar 4 movimientos')) as HTMLButtonElement).click();
