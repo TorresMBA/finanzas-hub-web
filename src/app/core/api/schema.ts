@@ -1284,6 +1284,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/bluecoins/connection/writing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["TurnBluecoinsWriting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/bluecoins/connection/outgoing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBluecoinsOutgoing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/bluecoins/connection/originals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBluecoinsOriginals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/bluecoins/connection/originals/{originalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DownloadBluecoinsOriginal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/imports": {
         parameters: {
             query?: never;
@@ -2075,7 +2139,7 @@ export interface components {
             movementCount: number | string;
         };
         /** @enum {unknown} */
-        BluecoinsChangeKind: "unchanged" | "new" | "edited" | "voided" | "restored" | "matched" | "pending" | "missing";
+        BluecoinsChangeKind: "unchanged" | "new" | "edited" | "voided" | "restored" | "matched" | "pending" | "missing" | "toSend";
         BluecoinsChangeResponse: {
             externalId: string;
             change: components["schemas"]["BluecoinsChangeKind"];
@@ -2111,6 +2175,10 @@ export interface components {
             syncedAt: null | string;
             /** Format: int32 */
             waiting: number | string;
+            isWriting: boolean;
+            lastWrite: null | components["schemas"]["BluecoinsWrite"];
+            /** Format: date-time */
+            writtenAt: null | string;
         };
         BluecoinsCountsResponse: {
             /** Format: int32 */
@@ -2139,6 +2207,28 @@ export interface components {
         BluecoinsIssue: "unknownType" | "unknownState" | "unknownCurrency" | "invalidDate" | "missingReference" | "zeroAmount" | "unexpectedSign" | "brokenTransfer" | null;
         /** @enum {unknown} */
         BluecoinsMatches: "hold" | "link" | "register";
+        BluecoinsOriginalResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            copiedAt: string;
+            /** Format: date-time */
+            savedAt: string;
+        };
+        BluecoinsOutgoingResponse: {
+            /** Format: uuid */
+            operationId: string;
+            kind: components["schemas"]["ImportKind"];
+            /** Format: date */
+            occurredOn: string;
+            description: string;
+            /** Format: double */
+            amount: number | string;
+            currency: string;
+            state: components["schemas"]["BluecoinsOutgoingState"];
+        };
+        /** @enum {unknown} */
+        BluecoinsOutgoingState: "waiting" | "sent" | "needsAccount" | "needsCategory" | "otherCurrency" | "usedElsewhere";
         /** @enum {unknown} */
         BluecoinsPendingReason: "needsAccount" | "needsCategory" | "currencyMismatch" | "unreadable" | "openingBalanceExists" | "usedElsewhere" | "refused" | null;
         BluecoinsPreviewResponse: {
@@ -2158,6 +2248,8 @@ export interface components {
             /** Format: int32 */
             waitingCount: number | string;
         };
+        /** @enum {unknown} */
+        BluecoinsWrite: "written" | "postponed" | "readOnly" | "refused" | "unavailable" | null;
         BudgetDayResponse: {
             /** Format: date */
             day: string;
@@ -9330,6 +9422,225 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    TurnBluecoinsWriting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnBluecoinsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BluecoinsConnectionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListBluecoinsOutgoing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BluecoinsOutgoingResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListBluecoinsOriginals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BluecoinsOriginalResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DownloadBluecoinsOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                originalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["FileContentResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

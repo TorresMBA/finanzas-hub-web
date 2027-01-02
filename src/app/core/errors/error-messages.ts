@@ -225,6 +225,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   'imports.record_rejected': 'Un movimiento del archivo no se pudo registrar, por ejemplo por ir a una cuenta archivada. Revisa las cuentas elegidas.',
   'bluecoins.folder_invalid': 'Eso no es el enlace de una carpeta de Google Drive. Ábrela en el navegador y copia la dirección.',
   'bluecoins.folder_no_access': 'No podemos abrir la carpeta. Compártela como Lector con el correo que te indicamos y vuelve a intentarlo.',
+  'bluecoins.folder_read_only':
+    'Tu carpeta está compartida solo para leer. En Google Drive, cambia el permiso de ese correo de Lector a Editor y vuelve a intentarlo.',
+  'bluecoins.copy_changed': 'La copia de Bluecoins cambió mientras tanto. Inténtalo otra vez.',
+  'bluecoins.original_not_found': 'Esa copia ya no se guarda.',
   'bluecoins.code_not_found': 'Todavía no vemos la carpeta con el código. Créala dentro de la que compartiste y prueba otra vez en unos segundos.',
   'bluecoins.copy_not_found': 'En la carpeta no está la copia de Bluecoins. Activa la sincronización con Google Drive en la app y comparte la carpeta donde la guarda.',
   'bluecoins.drive_unavailable': 'Google Drive no respondió. Inténtalo en unos minutos.',
