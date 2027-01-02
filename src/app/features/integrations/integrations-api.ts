@@ -111,6 +111,11 @@ export class IntegrationsApi {
     return firstValueFrom(this.http.patch<BluecoinsConnection>(`${this.base()}/bluecoins/connection`, { isEnabled }));
   }
 
+  /** Whether what is registered here is also written in Bluecoins. */
+  turnBluecoinsWriting(isEnabled: boolean): Promise<BluecoinsConnection> {
+    return firstValueFrom(this.http.put<BluecoinsConnection>(`${this.base()}/bluecoins/connection/writing`, { isEnabled }));
+  }
+
   verifyBluecoins(): Promise<BluecoinsConnection> {
     return firstValueFrom(this.http.post<BluecoinsConnection>(`${this.base()}/bluecoins/connection/verify`, null));
   }
