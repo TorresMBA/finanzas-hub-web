@@ -33,6 +33,7 @@ const DETAIL: ImportDetail = {
   ],
   matchingRecords: 2,
   bluecoins: null,
+  undo: null,
 };
 
 describe('Integrations', () => {
@@ -119,6 +120,40 @@ describe('Integrations', () => {
     expect(element.textContent).toContain('La cuenta «Vieja» no existe o está archivada.');
     expect(element.textContent).toContain('Corrige en el Excel las filas');
     expect(element.querySelector('[role="switch"]')).toBeNull();
+  });
+
+  it('undoes an import only after asking once more, and says why when it cannot', async () => {
+    const committed: ImportDetail = { ...DETAIL, import: { ...DETAIL.import, status: 'committed', importedCount: 2 }, undo: { movements: 2, block: null } };
+    const button = (text: string) => Array.from(element.querySelectorAll('button')).find((candidate) => candidate.textContent?.trim() === text);
+    http.expectOne(`${BASE}/imports`).flush([committed.import]);
+    http.expectOne(`${BASE}/categorization-rules`).flush([]);
+    http.expectOne(`${BASE}/accounts`).flush([]);
+    http.expectOne(`${BASE}/categories`).flush([]);
+    http.expectOne(`${BASE}/bluecoins/connection`).flush({ isAvailable: false });
+    await fixture.whenStable();
+    button('Ver')!.click();
+    TestBed.tick();
+    http.expectOne(`${BASE}/imports/i-1?offset=0`).flush(committed);
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('Se anularán 2 movimientos');
+    button('Deshacer importación')!.click();
+    await fixture.whenStable();
+    http.expectNone(`${BASE}/imports/i-1/undo`);
+    button('Sí, deshacer')!.click();
+    const undone: ImportDetail = { ...committed, import: { ...committed.import, status: 'undone' }, undo: null };
+    http.expectOne(`${BASE}/imports/i-1/undo`).flush(undone);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(element.querySelector('[role="status"]')?.textContent).toContain('2 movimientos anulados');
+    });
+    http.expectOne(`${BASE}/imports/i-1?offset=0`).flush({ ...committed, undo: { movements: 2, block: 'inBluecoins' } });
+    http.match(() => true);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(element.textContent).toContain('ya hay movimientos en Bluecoins');
+    });
+    expect(button('Deshacer importación')).toBeUndefined();
   });
 
   it('sends an import to Bluecoins only when asked, after saying what goes and what does not', async () => {

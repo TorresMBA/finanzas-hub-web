@@ -36,6 +36,8 @@
               Importar {{ counts.ready }} {{ counts.ready === 1 ? 'movimiento' : 'movimientos' }}
             </button>
           </div>
+        } @else if (data.import.status === 'undone') {
+          <span class="badge">Deshecha</span>
         } @else {
           <span class="badge" data-tone="ok">{{ data.import.importedCount }} importados</span>
         }
@@ -71,6 +73,32 @@
         }
       }
     </section>
+
+    @if (data.undo; as undo) {
+      <section class="card panel" aria-labelledby="undo-title">
+        <header>
+          <h3 id="undo-title">Deshacer importación</h3>
+          @if (!undo.block && !confirmingUndo()) {
+            <button type="button" class="button button--small" [disabled]="busy()" (click)="confirmingUndo.set(true)">Deshacer importación</button>
+          }
+        </header>
+        @if (undo.block === 'inBluecoins') {
+          <p class="lead">No se puede deshacer: ya hay movimientos en Bluecoins o por salir hacia allí. Corrígelos en tu celular.</p>
+        } @else if (undo.block) {
+          <p class="lead">No se puede deshacer: algún movimiento se usa en una meta o en un gasto compartido. Anula los demás uno por uno en Transacciones.</p>
+        } @else {
+          <p class="lead">
+            {{ +undo.movements === 1 ? 'Se anulará 1 movimiento' : 'Se anularán ' + undo.movements + ' movimientos' }} de una vez, aunque lo hayas editado después. Las cuentas y categorías que creó se quedan.
+          </p>
+          @if (confirmingUndo()) {
+            <div class="actions">
+              <button type="button" class="button button--small button--danger" [disabled]="busy()" (click)="undoImport(data)">Sí, deshacer</button>
+              <button type="button" class="button button--small" (click)="confirmingUndo.set(false)">Cancelar</button>
+            </div>
+          }
+        }
+      </section>
+    }
 
     <!-- The template names accounts the person already has: there is nothing to match. -->
     @if (isOpen() && !isTemplate() && (data.accounts.length > 1 || !data.accounts[0]?.accountId)) {
@@ -245,6 +273,8 @@
                 <span class="side">
                   @if (item.status === 'review') {
                     <span class="badge" data-tone="warn">En revisión</span>
+                  } @else if (item.status === 'undone') {
+                    <span class="badge">Deshecha</span>
                   } @else {
                     <span class="badge" data-tone="ok">{{ item.importedCount }} importados</span>
                   }

@@ -24,6 +24,7 @@ export const STATE_LOOK: Readonly<Record<ImportRecordState, { label: string; ton
   excluded: { label: 'Excluido', tone: 'none' },
   invalid: { label: 'No se pudo leer', tone: 'over' },
   imported: { label: 'Importado', tone: 'ok' },
+  undone: { label: 'Anulado', tone: 'none' },
 };
 
 /** Why a movement registered here does not go to Bluecoins. */
@@ -106,6 +107,13 @@ export class IntegrationsApi {
   /** Runs the rules again over the lines still without category; what was chosen by hand stays. */
   reapplyRules(importId: string): Promise<ImportDetail> {
     return firstValueFrom(this.http.post<ImportDetail>(`${this.base()}/imports/${importId}/reapply-rules`, null));
+  }
+
+  /** `key` makes the request safe to repeat, as in `commit`. */
+  undo(importId: string, key: string): Promise<ImportDetail> {
+    return firstValueFrom(
+      this.http.post<ImportDetail>(`${this.base()}/imports/${importId}/undo`, null, { context: new HttpContext().set(IDEMPOTENCY_KEY, key) }),
+    );
   }
 
   discard(importId: string): Promise<void> {

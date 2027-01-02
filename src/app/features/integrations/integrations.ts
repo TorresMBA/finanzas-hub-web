@@ -69,7 +69,10 @@ export class Integrations {
   protected readonly busy = signal(false);
   /** Asked for with each import: sending is never taken for granted. */
   protected readonly sendToBluecoins = signal(false);
+  /** "Deshacer importación" was pressed: it asks once more, inline. */
+  protected readonly confirmingUndo = signal(false);
   private commitKey = crypto.randomUUID();
+  private undoKey = crypto.randomUUID();
 
   /** Where a statement can go: the accounts in use, except the funds of goals, which only their goal moves. */
   protected readonly usableAccounts = computed(() => (valueOf(this.accounts) ?? []).filter((account) => !account.isArchived && !isManagedAccount(account.type)));
@@ -207,6 +210,8 @@ export class Integrations {
   protected open(importId: string): void {
     this.openId.set(importId);
     this.sendToBluecoins.set(false);
+    this.confirmingUndo.set(false);
+    this.undoKey = crypto.randomUUID();
     this.filter.set('all');
     this.offset.set(0);
     this.commitKey = crypto.randomUUID();
@@ -278,6 +283,17 @@ export class Integrations {
       }
       const lines = classified === 1 ? 'línea tomó' : 'líneas tomaron';
       return `${classified} ${lines} una categoría de tus reglas.`;
+    });
+  }
+
+  protected undoImport(detail: ImportDetail): Promise<void> {
+    this.confirmingUndo.set(false);
+    return this.run(async () => {
+      await this.api.undo(detail.import.id, this.undoKey);
+      this.filter.set('all');
+      this.offset.set(0);
+      const count = Number(detail.undo?.movements ?? 0);
+      return `Importación deshecha: ${count} ${count === 1 ? 'movimiento anulado' : 'movimientos anulados'}. Puedes volver a subir el archivo.`;
     });
   }
 
