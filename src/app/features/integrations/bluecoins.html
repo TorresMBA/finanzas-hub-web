@@ -20,7 +20,7 @@
           <ol class="steps" aria-label="Pasos para conectar la carpeta">
             <li>
               <strong>Comparte la carpeta de Bluecoins en Google Drive</strong>
-              <span class="lead">En Drive, abre el menú de la carpeta, elige Compartir y añade este correo como Lector. Solo podrá leer esa carpeta.</span>
+              <span class="lead">En Drive, abre el menú de la carpeta, elige Compartir y añade este correo como Lector. Solo podrá leer esa carpeta. Si más adelante quieres enviar también tus movimientos a Bluecoins, tendrá que ser Editor.</span>
               <span class="copy"><code>{{ state.readerEmail }}</code><button type="button" class="link" (click)="copy(state.readerEmail)">Copiar correo</button></span>
             </li>
             <li>
@@ -63,6 +63,47 @@
             </dl>
           } @else if (!reviewing()) {
             <p class="lead">Carpeta conectada. Nada entra a tus cuentas hasta que revises qué traería y lo confirmes.</p>
+          }
+          @if (state.isStarted && !reviewing()) {
+            <app-switch title="Enviar también a Bluecoins"
+              description="Los gastos, ingresos y transferencias que registres aquí desde ahora aparecerán en tu celular. Una vez enviados, se corrigen allí."
+              [disabled]="busy()" [checked]="writing()" (checkedChange)="turnWriting($event)" />
+            @if (state.isWriting) {
+              @if (writeNote(); as note) {
+                <div class="alert" [class.alert--info]="!note.isProblem">{{ note.text }}</div>
+              }
+              @if (outgoing.error()) {
+                <app-error-state title="No se pudo cargar lo que va a tu celular" (retry)="outgoing.reload()" />
+              } @else if (outgoing.value(); as list) {
+                @if (list.length === 0) {
+                  <p class="lead">Tu celular ya tiene todo lo que registraste aquí.</p>
+                } @else {
+                  <app-disclosure [label]="'Ver lo que va a tu celular (' + list.length + ')'" openLabel="Ocultar lo que va a tu celular">
+                    <ul class="rows scroll" aria-label="Movimientos para Bluecoins">
+                      @for (item of list; track item.operationId) {
+                        <li>
+                          <span class="names">
+                            <strong>{{ item.description }}</strong>
+                            <span class="lead">{{ formatShortDate(item.occurredOn) }} · {{ outgoingText[item.state] }}</span>
+                          </span>
+                          <strong class="tabular">{{ item.amount | money: item.currency }}</strong>
+                        </li>
+                      }
+                    </ul>
+                  </app-disclosure>
+                }
+              }
+              @if (originals.value()?.length) {
+                <app-disclosure label="Copias de tu celular antes de cada envío" openLabel="Ocultar copias">
+                  <p class="lead">Guardamos las tres últimas. Si algo saliera mal, puedes restaurar una en la app.</p>
+                  <ul class="rows" aria-label="Copias guardadas">
+                    @for (original of originals.value(); track original.id) {
+                      <li><span>Copia del {{ moment(original.copiedAt) }}</span><a class="link" [href]="originalUrl(original)" download>Descargar</a></li>
+                    }
+                  </ul>
+                </app-disclosure>
+              }
+            }
           }
           <div class="actions">
             @if (!reviewing()) {

@@ -12,7 +12,7 @@ const URL = `${BASE}/bluecoins/connection`;
 
 const OFF: BluecoinsConnection = {
   isAvailable: true, readerEmail: 'lector@ejemplo.test', isEnabled: false, folderId: null, code: null, isVerified: false, isStarted: false, isRequested: false,
-  lastCheck: null, checkedAt: null, copyAt: null, syncedAt: null, waiting: 0,
+  lastCheck: null, checkedAt: null, copyAt: null, syncedAt: null, waiting: 0, isWriting: false, lastWrite: null, writtenAt: null,
 };
 const VERIFIED: BluecoinsConnection = { ...OFF, isEnabled: true, folderId: 'carpeta', code: 'finanzashub-abcd2345', isVerified: true };
 const STARTED: BluecoinsConnection = { ...VERIFIED, isStarted: true, lastCheck: 'synced', copyAt: '2026-12-31T10:00:00Z', syncedAt: '2026-12-31T10:05:00Z' };
@@ -131,6 +131,36 @@ describe('Bluecoins', () => {
     sync.flush({ ...VERIFIED, isStarted: true, isRequested: true });
     await settle();
     expect(element.querySelector('[role=status]')?.textContent).toContain('Sincronizando');
+  });
+
+  it('writes in Bluecoins only when it is turned on, and shows what goes and what cannot', async () => {
+    http.expectOne(URL).flush(STARTED);
+    await settle();
+    const writing = () => element.querySelectorAll<HTMLButtonElement>('[role=switch]')[1];
+    writing().click();
+    await settle();
+    http.expectOne(`${URL}/writing`).flush({ code: 'bluecoins.folder_read_only' }, { status: 422, statusText: 'Unprocessable Entity' });
+    await settle();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('de Lector a Editor');
+    expect(writing().getAttribute('aria-checked')).toBe('false');
+
+    writing().click();
+    await settle();
+    const turned = http.expectOne(`${URL}/writing`);
+    expect([turned.request.method, turned.request.body]).toEqual(['PUT', { isEnabled: true }]);
+    turned.flush({ ...STARTED, isWriting: true, lastWrite: 'written' });
+    await settle();
+    const movement = { kind: 'expense', occurredOn: '2026-12-31', amount: 12.5, currency: 'PEN' };
+    http.expectOne(`${URL}/outgoing`).flush([
+      { ...movement, operationId: 'o-1', description: 'Almuerzo', state: 'sent' },
+      { ...movement, operationId: 'o-2', description: 'Taxi', state: 'needsCategory' },
+    ]);
+    http.expectOne(`${URL}/originals`).flush([{ id: 'c-1', copiedAt: '2026-12-31T10:00:00Z', savedAt: '2026-12-31T10:05:00Z' }]);
+    await settle();
+    expect(element.textContent).toContain('Ver lo que va a tu celular (2)');
+    expect(element.textContent).toContain('Abre Bluecoins para verlo');
+    expect(element.textContent).toContain('su categoría no está entre las de Bluecoins');
+    expect(element.querySelector<HTMLAnchorElement>('a[download]')!.getAttribute('href')).toBe(`${URL}/originals/c-1`);
   });
 
   it('takes away more than usual only after accepting that number', async () => {

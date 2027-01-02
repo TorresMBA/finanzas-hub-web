@@ -7,6 +7,8 @@ import {
   BluecoinsChange,
   BluecoinsConnection,
   BluecoinsMatches,
+  BluecoinsOriginal,
+  BluecoinsOutgoing,
   BluecoinsPreview,
   NewAccountType,
 } from '../../core/api/api-types';
@@ -54,6 +56,23 @@ const ISSUE: Readonly<Record<NonNullable<BluecoinsChange['issue']>, string>> = {
   brokenTransfer: 'A esta transferencia le falta una de sus dos partes. Corrígela en Bluecoins',
 };
 
+/** How the last attempt to write in the folder ended, when there is something to say. */
+const WRITE_NOTE: Readonly<Partial<Record<NonNullable<BluecoinsConnection['lastWrite']>, { text: string; isProblem: boolean }>>> = {
+  readOnly: { text: 'No pudimos enviar: la carpeta está compartida solo para leer. En Drive, cambia ese correo a Editor.', isProblem: true },
+  refused: { text: 'No enviamos nada: la copia de tu celular tiene un formato que no conocemos. No la modificamos.', isProblem: true },
+  postponed: { text: 'Tu celular acababa de sincronizar. Lo enviaremos en unos minutos.', isProblem: false },
+  unavailable: { text: 'No se pudo enviar la última vez. Lo volveremos a intentar solos.', isProblem: false },
+};
+
+const OUTGOING: Readonly<Record<BluecoinsOutgoing['state'], string>> = {
+  waiting: 'Sale con el próximo envío',
+  sent: 'Enviado. Abre Bluecoins para verlo',
+  needsAccount: 'No se envía: su cuenta no está entre las de Bluecoins',
+  needsCategory: 'No se envía: su categoría no está entre las de Bluecoins',
+  otherCurrency: 'No se envía: no está en la moneda principal de Bluecoins',
+  usedElsewhere: 'No se envía: se usa en otra sección, como una meta, o tiene comisión',
+};
+
 /**
  * Keeps up with the Bluecoins app through the folder of Google Drive it synchronises with. It is off until the
  * person turns it on, connects a folder they show to be theirs, says what each account and category is here and
@@ -90,6 +109,7 @@ export class Bluecoins {
 
   /** On as soon as the person wants it, even before there is a folder to read. */
   protected readonly on = linkedSignal(() => valueOf(this.connection)?.isEnabled ?? false);
+  protected readonly writing = linkedSignal(() => valueOf(this.connection)?.isWriting ?? false);
   protected readonly changingFolder = signal(false);
   protected readonly folder = signal('');
   protected readonly reviewing = signal(false);
@@ -97,6 +117,11 @@ export class Bluecoins {
     const url = this.api.bluecoinsUrl();
     return url && this.reviewing() ? `${url}/preview` : undefined;
   });
+
+  /** What was registered here and the phone does not have yet, and the copies kept from before writing. */
+  protected readonly outgoing = httpResource<BluecoinsOutgoing[]>(() => this.whileWriting('outgoing'));
+  protected readonly originals = httpResource<BluecoinsOriginal[]>(() => this.whileWriting('originals'));
+  protected readonly outgoingText = OUTGOING;
 
   protected readonly failure = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
@@ -119,6 +144,11 @@ export class Bluecoins {
   protected readonly checkNote = computed(() => {
     const check = valueOf(this.connection)?.lastCheck;
     return check ? (CHECK_NOTE[check] ?? null) : null;
+  });
+
+  protected readonly writeNote = computed(() => {
+    const write = valueOf(this.connection)?.lastWrite;
+    return write ? (WRITE_NOTE[write] ?? null) : null;
   });
 
   private readonly usedAccounts = computed(() => (valueOf(this.preview)?.accounts ?? []).filter((row) => Number(row.movementCount) > 0 || row.accountId));
@@ -268,6 +298,18 @@ export class Bluecoins {
     }
   }
 
+  /** If it is refused, like when the folder is shared only to read, the switch goes back. */
+  protected async turnWriting(on: boolean): Promise<void> {
+    this.writing.set(on);
+    if (!(await this.change(() => this.api.turnBluecoinsWriting(on)))) {
+      this.writing.set(!on);
+    }
+  }
+
+  protected originalUrl(original: BluecoinsOriginal): string {
+    return `${this.api.bluecoinsUrl()}/originals/${original.id}`;
+  }
+
   protected async copy(text: string | null): Promise<void> {
     await this.run(async () => {
       await navigator.clipboard.writeText(text ?? '');
@@ -340,6 +382,11 @@ export class Bluecoins {
 
   protected sync(matches: BluecoinsMatches, confirmedRemovals: number | null): Promise<boolean> {
     return this.change(() => this.api.requestBluecoinsSync(matches, confirmedRemovals));
+  }
+
+  private whileWriting(list: string): string | undefined {
+    const state = valueOf(this.connection);
+    return state?.isEnabled && state.isWriting ? `${this.api.bluecoinsUrl()}/${list}` : undefined;
   }
 
   /** Does something that answers with how the connection is now. */
