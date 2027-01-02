@@ -270,8 +270,17 @@ export class Integrations {
       this.accounts.reload();
       this.categories.reload();
       const count = Number(done.import.importedCount);
-      return `${count} ${count === 1 ? 'movimiento importado' : 'movimientos importados'}. Ya están en tus cuentas.${sends ? ' Los que van a tu celular saldrán en unos minutos.' : ''}`;
+      return `${count} ${count === 1 ? 'movimiento importado' : 'movimientos importados'}. Ya están en tus cuentas.${this.phoneText(detail, sends)}`;
     });
+  }
+
+  /** Whether they go to the phone is said also when they do not, if it could have been asked for. */
+  private phoneText(detail: ImportDetail, sends: boolean): string {
+    if (sends) {
+      return ' Los que van a tu celular saldrán en unos minutos.';
+    }
+
+    return detail.bluecoins === null ? '' : ' No se envían a Bluecoins.';
   }
 
   protected reapplyRules(detail: ImportDetail): Promise<void> {

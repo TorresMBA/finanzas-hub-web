@@ -52,6 +52,13 @@
         }
       </ul>
       @if (isOpen()) {
+        @if (data.bluecoins; as sending) {
+          <app-switch title="Enviar esta importación también a Bluecoins" [description]="sendingHint()" [disabled]="busy() || (+sending.sent === 0 && +sending.later === 0)"
+            [(checked)]="sendToBluecoins" />
+          @for (kept of sending.kept; track kept.reason) {
+            <p class="lead">{{ keptText(kept) }}</p>
+          }
+        }
         <p class="lead">
           @if (counts.pending > 0) {
             Hay {{ counts.pending }} {{ counts.pending === 1 ? 'movimiento' : 'movimientos' }} sin cuenta o sin categoría: elígelas abajo o exclúyelos.
@@ -64,13 +71,6 @@
             Corrige en el Excel las filas que no se pudieron leer y vuelve a subirlo: lo que ya importaste no entra dos veces.
           }
         </p>
-        @if (data.bluecoins; as sending) {
-          <app-switch title="Enviar también a Bluecoins" [description]="sendingHint()" [disabled]="busy() || (+sending.sent === 0 && +sending.later === 0)"
-            [(checked)]="sendToBluecoins" />
-          @for (kept of sending.kept; track kept.reason) {
-            <p class="lead">{{ keptText(kept) }}</p>
-          }
-        }
       }
     </section>
 
