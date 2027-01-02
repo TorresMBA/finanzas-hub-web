@@ -1364,6 +1364,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/imports/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/imports/{importId}": {
         parameters: {
             query?: never;
@@ -1454,6 +1470,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CommitImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/imports/{importId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UndoImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3014,9 +3046,17 @@ export interface components {
             records: components["schemas"]["ImportRecordResponse"][];
             /** Format: int32 */
             matchingRecords: number | string;
+            bluecoins: null | components["schemas"]["ImportSendingResponse"];
+            undo: null | components["schemas"]["ImportUndoResponse"];
         };
         /** @enum {unknown} */
-        ImportFormat: "csv" | "bluecoins" | "ofx" | "xlsx";
+        ImportFormat: "csv" | "bluecoins" | "ofx" | "xlsx" | "template";
+        ImportKeptResponse: {
+            reason: components["schemas"]["BluecoinsOutgoingState"];
+            /** Format: int32 */
+            count: number | string;
+            lines: (number | string)[];
+        };
         /** @enum {unknown} */
         ImportKind: "income" | "expense" | "transfer" | "openingBalance";
         ImportRecordResponse: {
@@ -3041,9 +3081,16 @@ export interface components {
             error: null | string;
         };
         /** @enum {unknown} */
-        ImportRecordState: "invalid" | "duplicate" | "excluded" | "needsAccount" | "currencyMismatch" | "needsCategory" | "ready" | "imported";
+        ImportRecordState: "invalid" | "duplicate" | "excluded" | "needsAccount" | "currencyMismatch" | "needsCategory" | "ready" | "imported" | "undone";
+        ImportSendingResponse: {
+            /** Format: int32 */
+            sent: number | string;
+            /** Format: int32 */
+            later: number | string;
+            kept: components["schemas"]["ImportKeptResponse"][];
+        };
         /** @enum {unknown} */
-        ImportStatus: "review" | "committed";
+        ImportStatus: "review" | "committed" | "undone";
         ImportSummaryResponse: {
             /** Format: uuid */
             id: string;
@@ -3058,6 +3105,14 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             committedAt: null | string;
+            sendsToBluecoins: boolean;
+        };
+        /** @enum {unknown} */
+        ImportUndoBlock: "inBluecoins" | "usedElsewhere" | null;
+        ImportUndoResponse: {
+            /** Format: int32 */
+            movements: number | string;
+            block: null | components["schemas"]["ImportUndoBlock"];
         };
         InvestmentSummaryResponse: {
             baseCurrency: null | string;
@@ -9742,6 +9797,46 @@ export interface operations {
             };
         };
     };
+    GetImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": components["schemas"]["FileContentResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetImport: {
         parameters: {
             query?: {
@@ -10080,6 +10175,78 @@ export interface operations {
         };
     };
     CommitImport: {
+        parameters: {
+            query?: {
+                sendToBluecoins?: boolean;
+            };
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                workspaceId: string;
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UndoImport: {
         parameters: {
             query?: never;
             header?: {

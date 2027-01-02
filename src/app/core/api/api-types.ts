@@ -96,6 +96,7 @@ export type EditRecurringRuleRequest = Schemas['EditRecurringRuleRequest'];
 export type DashboardUpcoming = Schemas['DashboardUpcomingResponse'];
 export type ImportSummary = Schemas['ImportSummaryResponse'];
 export type ImportDetail = Schemas['ImportDetailResponse'];
+export type ImportKept = Schemas['ImportKeptResponse'];
 export type ImportRecord = Schemas['ImportRecordResponse'];
 export type ImportRecordState = Schemas['ImportRecordState'];
 export type ImportAccountMapping = Schemas['ImportAccountResponse'];

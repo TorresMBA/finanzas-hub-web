@@ -9,7 +9,7 @@ const BLUECOINS = [
   'Transfer,2026-10-03 10:00,,Retiro cajero,300.00,PEN,1,(Transfer),(Transfer),Efectivo,,,',
 ].join('\n');
 
-test('a Bluecoins export comes in with its own account and category, and importing it again adds nothing', async ({ page }) => {
+test('a Bluecoins export comes in with its own account and category, importing it again adds nothing, and it can be undone', async ({ page }) => {
   await signUp(page, 'Brian');
   await page.goto('/accounts');
   await page.getByRole('button', { name: 'Nueva cuenta' }).click();
@@ -46,4 +46,14 @@ test('a Bluecoins export comes in with its own account and category, and importi
   await expect(page.getByRole('button', { name: 'Importar 0 movimientos' })).toBeDisabled();
   await page.getByRole('button', { name: 'Descartar' }).click();
   await expect(page.getByRole('status')).toContainText('Nada entró a tus cuentas');
+
+  // Undone at once: his account is as it was, and the one it created stays, empty.
+  await page.getByRole('button', { name: 'Ver', exact: true }).click();
+  await page.getByRole('button', { name: 'Deshacer importación' }).click();
+  await page.getByRole('button', { name: 'Sí, deshacer' }).click();
+  await expect(page.getByRole('status')).toContainText('3 movimientos anulados');
+  await expect(page.getByText('Deshecha', { exact: true }).first()).toBeVisible();
+  await page.goto('/accounts');
+  await expect(page.getByText('S/ 1,000.00').first()).toBeVisible();
+  await expect(page.getByText('S/ 457.50')).toHaveCount(0);
 });

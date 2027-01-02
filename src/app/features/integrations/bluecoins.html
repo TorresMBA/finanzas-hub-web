@@ -49,7 +49,7 @@
           </ol>
         } @else {
           @if (state.isRequested) {
-            <div class="alert alert--info" role="status">Sincronizando. Suele tardar menos de un minuto; puedes salir de esta página.</div>
+            <div class="alert alert--info" role="status">Sincronizando. Suele tardar unos segundos; puedes salir de esta página.</div>
           } @else if (checkNote(); as note) {
             <div class="alert" [class.alert--info]="!note.isProblem">{{ note.text }}</div>
           }
