@@ -81,7 +81,7 @@
             <strong>{{ movement.description }}</strong>
             <span class="lead">{{ whereOf(movement) }}</span>
           </span>
-          <strong class="tabular">−{{ movement.amount | money: movement.currency }}</strong>
+          <strong class="tabular">{{ changeOf(movement) | money: movement.currency : { signed: true } }}</strong>
         </li>
       } @empty {
         <li class="lead empty">Aún no hay movimientos este mes.</li>

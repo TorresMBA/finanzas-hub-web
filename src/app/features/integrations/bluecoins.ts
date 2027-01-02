@@ -217,6 +217,7 @@ export class Bluecoins {
     // What the background does is seen by asking: every few seconds while it was asked for, and with each notice.
     let timer: ReturnType<typeof setTimeout> | undefined;
     let looks = 0;
+    let seen = '';
     effect(() => {
       const state = valueOf(this.connection);
       clearTimeout(timer);
@@ -229,7 +230,13 @@ export class Bluecoins {
         timer = setTimeout(() => this.connection.reload(), POLL_MS);
       }
 
-      // What was there stays on screen while they are asked for again.
+      // Most looks find it as it was, and the lists are then the same. What was there stays on screen meanwhile.
+      const news = JSON.stringify(state);
+      if (news === seen) {
+        return;
+      }
+
+      seen = news;
       untracked(() => {
         this.outgoing.reload();
         this.originals.reload();

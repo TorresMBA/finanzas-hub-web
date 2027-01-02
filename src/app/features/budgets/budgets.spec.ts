@@ -61,6 +61,7 @@ const DETAIL: BudgetDetail = {
   budget: FOOD,
   movements: [
     { id: 't-2', occurredOn: '2026-10-12', description: 'Rappi', subcategoryName: 'Delivery', accountName: 'BCP', amount: 54, currency: 'PEN' },
+    { id: 't-3', occurredOn: '2026-10-11', description: 'Pago de Juan', subcategoryName: null, accountName: 'BCP', amount: -10, currency: 'PEN' },
     { id: 't-1', occurredOn: '2026-10-05', description: 'Cumpleaños', subcategoryName: null, accountName: 'BCP', amount: 444, currency: 'PEN' },
   ],
   daily: [
@@ -137,7 +138,8 @@ describe('Budgets', () => {
     const panel = element.querySelector('app-budget-detail')!;
     expect(text('h2', panel)).toBe('Restaurantes');
     expect(text('.note span', panel)).toBe('Superaste el límite el 12 oct, con 18 días aún por delante. El mayor gasto fue el 5 oct (S/ 444.00).');
-    expect(Array.from(panel.querySelectorAll('.movements li')).map((node) => text('.lead', node))).toEqual(['Delivery · BCP', 'BCP']);
+    expect(Array.from(panel.querySelectorAll('.movements li')).map((node) => text('.lead', node))).toEqual(['Delivery · BCP', 'BCP', 'BCP']);
+    expect(Array.from(panel.querySelectorAll('.movements li > .tabular')).map((node) => node.textContent?.trim())).toEqual(['−S/ 54.00', '+S/ 10.00', '−S/ 444.00']);
 
     // The panel offers to raise the limit to cover what was spent, keeping the rest of the budget.
     button('Subir límite a S/ 500.00').click();

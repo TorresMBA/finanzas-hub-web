@@ -217,7 +217,7 @@ export class Transactions {
   );
 
   /**
-   * The page by day, each with the net of the income and expenses it shows: in the base currency, each amount at what
+   * The page by day, each with the net of the income, expenses and refunds it shows: in the base currency, each amount at what
    * it was worth that day, when every one of them can be; otherwise one figure per currency. An opening balance or an
    * adjustment is neither, exactly as in the totals of the API.
    */
@@ -228,7 +228,7 @@ export class Transactions {
     }
 
     return [...byDay].map(([date, items]) => {
-      const counted = items.filter((item) => item.status !== 'voided' && (item.kind === 'income' || item.kind === 'expense'));
+      const counted = items.filter((item) => item.status !== 'voided' && (item.kind === 'income' || item.kind === 'expense' || item.kind === 'refund'));
       return { date, label: formatDay(date), items, net: this.netOf(counted) };
     });
   });
