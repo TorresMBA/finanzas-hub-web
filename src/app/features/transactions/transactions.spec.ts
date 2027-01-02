@@ -215,6 +215,12 @@ describe('Transactions', () => {
     expect(texts('.row .status')).toEqual(['Confirmada', 'Pendiente', 'Confirmada', 'Confirmada']);
   });
 
+  it('counts what was given back of an expense in the net of its day', async () => {
+    const refund = movement('t-refund', 'Pago de Juan', 20, '2026-10-12', { kind: 'refund' });
+    await open([WONG, refund], [TOTALS[0]]);
+    expect(texts('.day')).toEqual(['Lunes, 12 de octubre−S/ 34.00']);
+  });
+
   it('adds every currency up in the base one, with a row per currency that filters the list by it', async () => {
     await open();
 

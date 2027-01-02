@@ -66,6 +66,11 @@ export class BudgetDetail {
     return subcategory ? `${subcategory} · ${movement.accountName}` : movement.accountName;
   }
 
+  /** What it did to the money: an expense takes it, a refund gives it back. */
+  protected changeOf(movement: Detail['movements'][number]): number {
+    return -Number(movement.amount);
+  }
+
   /** "13" and "OCT" of a date, to stack them. */
   protected dayOf(iso: string): { day: string; month: string } {
     const [day, month] = formatShortDate(iso).split(' ');

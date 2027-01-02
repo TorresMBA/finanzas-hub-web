@@ -182,6 +182,14 @@ describe('Bluecoins', () => {
     http.expectOne(`${URL}/originals`).flush([]);
     await settle();
     expect(element.textContent).toContain('Tu celular ya tiene todo');
+
+    // A look that finds nothing new does not ask for the lists again.
+    await new Promise((resolve) => setTimeout(resolve, 3_100));
+    TestBed.tick();
+    http.expectOne(URL).flush({ ...writing, isRequested: true });
+    await settle();
+    http.expectNone(`${URL}/outgoing`);
+    http.expectNone(`${URL}/originals`);
   });
 
   it('takes away more than usual only after accepting that number', async () => {
